@@ -22,6 +22,11 @@ their playbook.* field under the umbrella (playbook/helm/templates/validation.ya
 {{- if and $memory (not (dig "secrets" "secretName" "" .Values.memory)) (not (dig "secrets" "additionalSecrets" list .Values.memory)) (not (dig "config" "existingSecret" "" .Values.memory)) }}
 {{- fail "memory.secrets.secretName: required with global.iris.products.memory.enabled (the Agent Memory Redis URLs and model credentials), or set memory.secrets.additionalSecrets or memory.config.existingSecret" }}
 {{- end }}
+{{- /* redis-iris defaults memory.shared.license.license_path; Agent Memory refuses license_key beside it. */}}
+{{- $memoryLicenseKey := or (dig "memory" "license" "license_key" "" .Values.memory) (dig "controlplane" "configData" "license" "license_key" "" .Values.memory) (dig "shared" "license" "license_key" "" .Values.memory) }}
+{{- if and $memory $memoryLicenseKey (dig "shared" "license" "license_path" "" .Values.memory) }}
+{{- fail "memory.shared.license.license_path: redis-iris sets it to the mounted suite license, and Agent Memory refuses license_key beside it; to keep license_key, set memory.shared.license.license_path to null" }}
+{{- end }}
 {{- /* Suite inputs (templates/overlays.yaml): a reference naming an iris-* overlay needs the inputs
 that fill it. Messages name fields only, never a URL or a key. */}}
 {{- range $o := include "redis-iris.overlays" . | fromJsonArray }}

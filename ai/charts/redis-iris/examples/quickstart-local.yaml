@@ -78,8 +78,6 @@ memory:
       embedding:
         dimensions: 384
   shared:
-    # The chart mounts iris-license here but does not derive the path; the published images read it.
-    license: {license_path: /etc/redis-agent-memory/license}
     databases:
       "1":
         name: default
