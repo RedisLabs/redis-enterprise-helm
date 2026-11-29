@@ -10,7 +10,7 @@ See [Releases and support](README.md#releases-and-support) for the support
 window, and [Values compatibility](README.md#values-compatibility) for what a
 minor release may change in your values.
 
-## Unreleased
+## 1.1.1
 
 ### Agent Memory finds the suite license
 
