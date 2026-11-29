@@ -12,6 +12,20 @@ minor release may change in your values.
 
 ## Unreleased
 
+### Agent Memory finds the suite license
+
+Agent Memory no longer crash-loops when only the suite license Secret is set: the chart now sets
+`memory.shared.license.license_path` to `/etc/redis-agent-memory/license`, where the Memory chart
+mounts the license. If you set `license_key` in Memory's config instead, also set
+`memory.shared.license.license_path: null`, because Memory refuses both; the chart fails to
+render and names that setting until you do. The chart cannot see a `license_key` inside a
+`memory.secrets` Secret (`secretName` or `additionalSecrets`): if yours is there, set
+`memory.shared.license.license_path: null` before you upgrade, or Memory refuses to start.
+If you change `memory.license.mountDir` or `memory.license.fileName`, set
+`memory.shared.license.license_path` to match. If you bring your own Memory config
+(`memory.config.existingSecret` or `memory.controlplane.config.existingSecret`), the chart
+renders no config, so add `license.license_path` to that config yourself.
+
 ### Redis client certificate authentication
 
 Configure `redisClientTLS` per product to use mutual TLS (mTLS) and support

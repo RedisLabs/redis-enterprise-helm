@@ -109,6 +109,11 @@ identityService:
 
 memory:
   fullnameOverride: redis-agent-memory
+  # The Memory chart mounts the suite license at license.mountDir/license.fileName but does
+  # not tell the service where it is; both planes read this path (shared merges into each).
+  shared:
+    license:
+      license_path: /etc/redis-agent-memory/license
   podDisruptionBudget:
     enabled: true
   # The server and the worker already default to two replicas (HPA 2-10, 2-5).
