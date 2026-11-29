@@ -674,6 +674,58 @@ entries:
     version: 1.0.0
   redis-iris:
   - apiVersion: v2
+    appVersion: 1.1.1
+    created: "2026-11-29T16:39:33.167063306Z"
+    dependencies:
+    - alias: identityService
+      name: iris-identity-service
+      repository: https://helm.redis.io/ai
+      version: 1.1.1
+    - alias: ui
+      name: redis-iris-ui
+      repository: https://helm.redis.io/ai
+      version: 1.1.1
+    - alias: memory
+      condition: global.iris.products.memory.enabled
+      name: redis-agent-memory
+      repository: https://helm.redis.io/ai
+      version: 1.1.1
+    - alias: playbook
+      condition: global.iris.products.playbook.enabled
+      name: redis-agent-playbook
+      repository: https://helm.redis.io/ai
+      version: 1.1.1
+    - alias: lens
+      condition: global.iris.products.lens.enabled
+      name: redis-lens
+      repository: https://helm.redis.io/ai
+      version: 1.1.1
+    - alias: contextGateway
+      condition: global.iris.products.contextGateway.enabled
+      name: redis-context-gateway
+      repository: https://helm.redis.io/ai
+      version: 1.1.1
+    - alias: intent
+      condition: global.iris.products.intent.enabled
+      name: redis-intent-router
+      repository: https://helm.redis.io/ai
+      version: 1.1.1
+    description: 'Redis Iris on-prem suite: the Identity Service, Agent Memory, Agent
+      Playbook, Lens, Context Gateway, Intent Router, and the on-prem UI installed
+      as one release.'
+    digest: 9d80875bf1fbb88a4aa84493ff4807bad8ed9935ff12f618c8ddc2661c0a56bc
+    home: https://github.com/Redislabsdev/iris
+    keywords:
+    - redis
+    - ai
+    - on-prem
+    kubeVersion: '>=1.28.0-0'
+    name: redis-iris
+    type: application
+    urls:
+    - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-iris-1.1.1/redis-iris-1.1.1.tgz
+    version: 1.1.1
+  - apiVersion: v2
     appVersion: 1.1.1-rc.2
     created: "2026-11-29T12:50:03.211290011Z"
     dependencies:
@@ -1151,4 +1203,4 @@ entries:
     urls:
     - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-lens-0.10.2/redis-lens-0.10.2.tgz
     version: 0.10.2
-generated: "2026-11-29T12:50:03.211355961Z"
+generated: "2026-11-29T16:39:33.167136325Z"
