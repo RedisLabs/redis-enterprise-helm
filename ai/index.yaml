@@ -935,6 +935,15 @@ entries:
     version: 1.0.0
   redis-iris-onprem-lib:
   - apiVersion: v2
+    created: "2026-12-04T15:16:29.951343992Z"
+    description: Internal Helm library for Redis AI on-prem workloads.
+    digest: 7faa561a56b11723a7b4e74054ebf87fc23f2f30867c8e760b830a24942d7a10
+    name: redis-iris-onprem-lib
+    type: library
+    urls:
+    - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-iris-onprem-lib-0.8.2/redis-iris-onprem-lib-0.8.2.tgz
+    version: 0.8.2
+  - apiVersion: v2
     created: "2026-11-25T18:57:23.257338088Z"
     description: Internal Helm library for Redis AI on-prem workloads.
     digest: 4f3e29fb111e6847caa83ecfa2cdc575ec557859661a416fdd0291f625e3c04a
@@ -1203,4 +1212,4 @@ entries:
     urls:
     - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-lens-0.10.2/redis-lens-0.10.2.tgz
     version: 0.10.2
-generated: "2026-11-29T16:39:33.167136325Z"
+generated: "2026-12-04T15:16:29.951494866Z"
