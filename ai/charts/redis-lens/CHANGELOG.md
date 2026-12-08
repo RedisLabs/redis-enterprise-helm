@@ -1,5 +1,12 @@
 # Lens chart changes
 
+## 1.1.2
+
+- Let OpenShift assign pod IDs under `restricted-v2`. Set
+  `global.openshiftUseNamespaceIDs: false` before upgrading an existing
+  `anyuid` release to retain its numeric defaults.
+- Keep the data plane ready during the 7-day license grace period, and log one warning an hour with the date it ends.
+
 ## 1.1.1
 
 - No component changes.

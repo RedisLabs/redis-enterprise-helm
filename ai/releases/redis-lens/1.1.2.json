@@ -1,0 +1,108 @@
+{
+  "product": "redis-lens",
+  "deployment": "on-prem",
+  "version": "1.1.2",
+  "release": true,
+  "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+  "components": {
+    "controlplane": {
+      "candidateImage": "docker.io/redislabs/iris-lens-control:1.1.2",
+      "localImage": "lens-controlplane-onprem:1.1.2",
+      "artifact": "images/oci-lens-cp-onprem.tar",
+      "registryDigest": "sha256:8e132b62916c5297a1976347726d95557dab6b3fc93134b41b6d0730fb1810b3",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:91fa880788eb3aaccad2f8a4b4ec282e5323fd3fc80ad843cc11e0f69a0b1aab",
+          "imageId": "sha256:270fda298f373931c4ae49b37cddb2927412df67de02e8267af2ace9f8d204fa"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:cdd9b1caa2b9da3917852af90029d0d7911ffcdffffb76dbbed64226340733dd",
+          "imageId": "sha256:a1b2f9f8623ab8c8795ec7465733cb24ab52165c9408b69308124ff061550b9f"
+        }
+      ],
+      "archiveSha256": "sha256:e0b3ac5a84f985c5d8a50bafc9fa03ccf01b159490a859d429fad8635bc8f438",
+      "publication": {
+        "status": "published",
+        "component": "controlplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/iris-lens-control:1.1.2",
+        "digest": "sha256:8e132b62916c5297a1976347726d95557dab6b3fc93134b41b6d0730fb1810b3",
+        "reference": "docker.io/redislabs/iris-lens-control@sha256:8e132b62916c5297a1976347726d95557dab6b3fc93134b41b6d0730fb1810b3",
+        "platforms": [
+          {
+            "os": "linux",
+            "architecture": "amd64",
+            "digest": "sha256:91fa880788eb3aaccad2f8a4b4ec282e5323fd3fc80ad843cc11e0f69a0b1aab",
+            "imageId": "sha256:270fda298f373931c4ae49b37cddb2927412df67de02e8267af2ace9f8d204fa"
+          },
+          {
+            "os": "linux",
+            "architecture": "arm64",
+            "digest": "sha256:cdd9b1caa2b9da3917852af90029d0d7911ffcdffffb76dbbed64226340733dd",
+            "imageId": "sha256:a1b2f9f8623ab8c8795ec7465733cb24ab52165c9408b69308124ff061550b9f"
+          }
+        ]
+      }
+    },
+    "dataplane": {
+      "candidateImage": "docker.io/redislabs/iris-lens-data:1.1.2",
+      "localImage": "lens-dataplane-onprem:1.1.2",
+      "artifact": "images/oci-lens-dp.tar",
+      "registryDigest": "sha256:c10a17d6bc2d1331c8f431c6e8815f2c06b53d0492d151fca246966200d81a7c",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:f87ee522e5dc95165ed2155d5421fdd87698580c8e9729380fabb4e74d1cf8ba",
+          "imageId": "sha256:5cef90979a5af8ac6bc433610c23426e6308179f710b9d2c44c38b87cc5844ba"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:7dbdd5983487471461e57e7f0d5ea7d66d5db985a0c9710c12497225bd61bfd5",
+          "imageId": "sha256:c7404e53e90141ae1b3c0d6a8b8888c1a7685ea3248cf509411d3e3caede2288"
+        }
+      ],
+      "archiveSha256": "sha256:652ef684142ac9f8c023ea0c53e8f930a56c153f1ebe0d7bd1a872509a40f7f7",
+      "publication": {
+        "status": "published",
+        "component": "dataplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/iris-lens-data:1.1.2",
+        "digest": "sha256:c10a17d6bc2d1331c8f431c6e8815f2c06b53d0492d151fca246966200d81a7c",
+        "reference": "docker.io/redislabs/iris-lens-data@sha256:c10a17d6bc2d1331c8f431c6e8815f2c06b53d0492d151fca246966200d81a7c",
+        "platforms": [
+          {
+            "os": "linux",
+            "architecture": "amd64",
+            "digest": "sha256:f87ee522e5dc95165ed2155d5421fdd87698580c8e9729380fabb4e74d1cf8ba",
+            "imageId": "sha256:5cef90979a5af8ac6bc433610c23426e6308179f710b9d2c44c38b87cc5844ba"
+          },
+          {
+            "os": "linux",
+            "architecture": "arm64",
+            "digest": "sha256:7dbdd5983487471461e57e7f0d5ea7d66d5db985a0c9710c12497225bd61bfd5",
+            "imageId": "sha256:c7404e53e90141ae1b3c0d6a8b8888c1a7685ea3248cf509411d3e3caede2288"
+          }
+        ]
+      }
+    }
+  },
+  "chart": "chart/redis-lens-1.1.2.tgz",
+  "imageValues": "lens-images.values.json",
+  "sbom": "sbom/",
+  "openapi": [
+    "openapi/lens-controlplane.openapi.json",
+    "openapi/lens-dataplane.openapi.json"
+  ],
+  "publication": {
+    "status": "published",
+    "sourceRun": "https://github.com/redislabsdev/iris/actions/runs/48164922259",
+    "chartSha256": "sha256:cd822c9963be51bfc33407282c1d5311b63ed9b8222c530b0596c7cd813ab456",
+    "contentsDigest": "sha256:43ac8c615b4997dc31c9568780c65f9720b5aa46f56c659185061cc28c0b1a6c"
+  }
+}

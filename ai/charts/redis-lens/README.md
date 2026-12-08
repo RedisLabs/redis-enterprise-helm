@@ -53,8 +53,11 @@ with the missing key named, for example
 `create Lens streams Redis client from storage.streams.urls: redis url list is empty`.
 
 **License** (`license.existingSecret`, key `license`). Release images refuse
-to start without a valid Lens license, and readiness stays false while the
-license is in its grace period.
+to start without a valid Lens license. For 7 days after the expiry date the
+license is in its grace period: Lens stays ready and logs
+`License expired; running in its grace period` with `grace_period_ends_at`.
+Install a renewed license before then; within an hour after the grace period
+ends (the license check interval), Lens stops.
 
 **Identity Service credentials.** The data plane's runtime credential
 (`identityService.credential.existingSecret`) and the control plane's internal
