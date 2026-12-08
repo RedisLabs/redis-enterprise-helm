@@ -48,6 +48,21 @@ and the gateway image stay in step. Resources are named `<release>-redis-iris-ui
 (`fullnameOverride` replaces that name). Set `tests.enabled=true` and
 run `helm test <release>` to check the gateway's `/healthz`.
 
+On Kubernetes, the chart resolves `auto` to UID and GID 101 for the gateway
+and 65532 for UI auth. When Helm discovers the OpenShift `security.openshift.io/v1`
+API, it omits these IDs so OpenShift can assign an identity from the project's
+range. The health test pod also uses the assigned identity. For an offline
+OpenShift render, pass `--api-versions security.openshift.io/v1` to `helm template`.
+
+Explicit `runAsUser` and `runAsGroup` values take precedence on both platforms.
+Set them under `podSecurityContext` or `securityContext` for the gateway, or
+under `uiAuth.podSecurityContext` or `uiAuth.securityContext` for UI auth.
+Use `auto` on each field that should follow the platform default. These
+values are under `ui` in the umbrella chart. An upgrade with `--reuse-values`
+can retain numeric IDs from an older chart. To adopt the OpenShift defaults,
+apply your complete values file against the new chart defaults and check the
+rendered Deployments.
+
 ## Declaring products
 
 Everything the gateway does is driven by `values.yaml`'s `products[]` — the
@@ -79,6 +94,16 @@ fully qualified name, for an upstream in another namespace; it wins when both
 are set. nginx's resolver does not apply the pod's DNS search domains, so a
 bare name in `host` is rejected.
 
+### Gateway errors
+
+If no route matches `/api` or a path under `/api/`, the gateway returns HTTP 404
+with problem type `/errors/api-route-not-found` and `Cache-Control: no-store`.
+Use the problem type to distinguish a missing gateway route from a product's own 404.
+
+If a request exceeds a configured product route's `maxRequestBodyBytes`, the gateway
+returns HTTP 413 with problem type `/errors/payload-too-large`, matching the Playbook
+data plane. Both gateway responses use `application/problem+json`.
+
 ### Under redis-iris
 
 When the chart runs as the `ui` dependency of the `redis-iris` umbrella
@@ -109,10 +134,8 @@ the gateway does not discover product limits automatically. For Playbook DP,
 set `8388608` to match its existing 8 MiB request limit. A maximum-size 5 MiB
 Skill ZIP occupies about 6.67 MiB as base64, plus its JSON envelope. DP continues
 to enforce the separate archive, expanded-content, and metadata limits.
-Oversized gateway requests return HTTP 413 with
-`application/problem+json` and type `/errors/payload-too-large`, matching the
-Playbook DP problem type. This setting stays server-side and does not change
-another route's limit or override the upstream service's own limits.
+This setting stays server-side and applies only to the configured product route.
+
 The Playbook example in `values.yaml` sends inventory/settings to CP and content
 requests to DP. Set `showInNavigation: false` on the DP route so `/config.json`
 shows one Playbook product while nginx still serves `/api/playbook-dp/*`. Both
@@ -281,23 +304,25 @@ This section is the values reference. For the procedure (registering Iris with y
 secrets, ingress limits, recovery when the IdP is down) see the
 [operator SSO guide](../../../docs/iris-onprem-ui-sso-guide.md).
 
-With SSO on, nginx checks every product call. The shell checks `/auth/me` and
+With SSO on, the shell checks `/auth/me` and
 redirects operators without a session to `/auth/login`, preserving the current
 path and query for their return after sign-in. After logout, the shell shows a
 Sign in button so operators can start a new session.
 
 - `/auth/*` is proxied to the UI auth service (sign-in, callback, `me`, logout).
-- Each `/api/<key>/*` call first goes to an internal `auth_request` check. The service answers `401` (no
-  session), `403` (not a configured product route, or a write without the CSRF token and a same-origin
-  request) or `200` with the session's access token, which nginx sends to the product as
-  `Authorization: Bearer`. The browser's `Cookie` and `X-CSRF-Token` are never passed to a product.
-- A route with `protectedResourceMetadata: true` gets one more location,
-  `GET /api/<key>/.well-known/oauth-protected-resource/...`, for the product's RFC 9728 metadata. That
-  location is not session-checked, takes only `GET`, and passes no `Authorization`, `Cookie` or
-  `X-CSRF-Token` to the product. Every other path of the route stays session-checked. The Context Gateway
-  data plane route (`context-gateway-dp`) sets it: the console reads a Gateway's sign-in metadata there
-  without a credential, while `/api/context-gateway-dp/iris/data/v1/context-gateway/gateways/<id>/mcp` and the rest of the data
-  plane still need a session.
+- If an API request matches no configured gateway route, nginx returns the
+  `/errors/api-route-not-found` 404 without a session check.
+- Configured product routes use an internal `auth_request` check except for health probes and
+  public metadata. The auth service returns `401` for a missing or expired session and `403` if
+  it rejects the original URI or a write fails CSRF or origin validation. On success it returns
+  `200` with the session's access token, which nginx sends to the product as `Authorization: Bearer`.
+  The gateway strips the browser's `Cookie` and `X-CSRF-Token` before forwarding the request.
+- A route with `protectedResourceMetadata: true` accepts `GET` and `HEAD` at
+  `/api/<key>/.well-known/oauth-protected-resource/...` for the product's RFC 9728 metadata.
+  The gateway forwards these requests without a session check and strips `Authorization`, `Cookie` and
+  `X-CSRF-Token`. The Context Gateway data plane route (`context-gateway-dp`) enables this option so
+  the console can read a Gateway's sign-in metadata. Its MCP endpoint at
+  `/api/context-gateway-dp/iris/data/v1/context-gateway/gateways/<id>/mcp` requires a session.
 - The check drops the request body but keeps the browser's headers: the CSRF and origin checks need
   `Origin`, `Sec-Fetch-Site` and `X-CSRF-Token`.
 - The console, its static assets and `/config.json` need no session. Product health routes need none
@@ -323,7 +348,7 @@ Required when `sso.enabled` is `true` (rendering fails otherwise): a `publicURL`
 | `sso.roleClaims`, `sso.roleMappings` | Passed to the service. It maps the access token's `roleClaims` to Iris roles with `roleMappings` (`{product: {group: role}}`, the shape the product charts use; keys must be `product` values used in `products`) and gives the user permissions per product. See [Role mapping](#role-mapping). |
 | `uiAuth.image`, `uiAuth.replicas`, `uiAuth.resources` | The workload. `uiAuth.image.tag` defaults to `image.tag`. |
 | `podDisruptionBudget.enabled` | A PodDisruptionBudget (`maxUnavailable: 1`) for the gateway and ui-auth when their replicas are above 1. Off by default; redis-iris turns it on. |
-| `nginx.limits.*` | Body size, response-header buffers (a large access token and the sign-in redirects and cookies must fit; at least 4 buffers) and timeouts for `/auth/*` and the session check on every product call. Upload routes keep only each product's `maxRequestBodyBytes`; there is no upload timeout setting. Your ingress controller enforces its own limits first, so raise those to match. |
+| `nginx.limits.*` | Body size, response-header buffers (a large access token and the sign-in redirects and cookies must fit; at least 4 buffers) and timeouts for `/auth/*` and product session checks. Upload routes keep only each product's `maxRequestBodyBytes`; there is no upload timeout setting. Your ingress controller enforces its own limits first, so raise those to match. |
 | `uiAuth.networkPolicy.enabled`, `uiAuth.networkPolicy.egress` | Ingress is allowed only from the gateway pods. Egress is unrestricted unless you list CIDRs for the IdP and Redis; then it is limited to those plus DNS. Network policy sees the pod IP after a Service's address is translated, so an in-cluster Redis needs its pod CIDR here, not its Service's ClusterIP. |
 
 - **Rendering outside `helm install` / `helm upgrade` (Argo CD, Flux, Helmfile, `helm template`,
