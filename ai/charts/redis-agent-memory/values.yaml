@@ -4,7 +4,7 @@ image:
   repository: 'redislabs/agent-memory'
   pullPolicy: IfNotPresent
   # The image release this chart version ships; override to run another.
-  tag: "1.1.1"
+  tag: "1.1.2"
 
 # Empty falls back to global.imagePullSecrets.
 imagePullSecrets: []
@@ -489,7 +489,7 @@ controlplane:
     repository: 'redislabs/agent-memory-control-plane'
     pullPolicy: IfNotPresent
     # The image release this chart version ships; override to run another.
-    tag: "1.1.1"
+    tag: "1.1.2"
 
   replicaCount: 1
 

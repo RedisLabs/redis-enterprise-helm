@@ -1,0 +1,14 @@
+{{- $contexts := deepCopy (pick .Values "podSecurityContext" "securityContext") -}}
+{{- include "redis-onprem.resolvePodIDs" (dict "root" . "contexts" $contexts "defaultID" .Values.defaultID) -}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-ids-fixture
+spec:
+  securityContext:
+    {{- toYaml $contexts.podSecurityContext | nindent 4 }}
+  containers:
+    - name: fixture
+      image: fixture:latest
+      securityContext:
+        {{- toYaml $contexts.securityContext | nindent 8 }}
