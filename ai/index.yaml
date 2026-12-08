@@ -1098,6 +1098,29 @@ entries:
     version: 0.1.0
   redis-iris-ui:
   - apiVersion: v2
+    appVersion: 1.1.2
+    created: "2026-12-08T23:05:43.095073864Z"
+    dependencies:
+    - name: redis-iris-onprem-lib
+      repository: https://helm.redis.io/ai
+      version: 0.8.2
+    description: 'On-prem UI gateway for Iris products: an nginx-served SPA, its runtime
+      product config, and a reverse proxy to each deployed product''s control plane.'
+    digest: 1ce9aa4bc3dfd1b486fcd0e2c5c6128add95c9e1e158bbe74ccc8211caec31d5
+    home: https://github.com/Redislabsdev/iris
+    icon: https://raw.githubusercontent.com/RedisLabs/redis-enterprise-helm/main/ai/charts/redis-iris-ui/icon.svg
+    keywords:
+    - redis
+    - ui
+    - ai
+    - on-prem
+    kubeVersion: '>=1.28.0-0'
+    name: redis-iris-ui
+    type: application
+    urls:
+    - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-iris-ui-1.1.2/redis-iris-ui-1.1.2.tgz
+    version: 1.1.2
+  - apiVersion: v2
     appVersion: 1.1.1
     created: "2026-11-26T04:54:41.009187893Z"
     dependencies:
@@ -1308,4 +1331,4 @@ entries:
     urls:
     - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-lens-0.10.2/redis-lens-0.10.2.tgz
     version: 0.10.2
-generated: "2026-12-08T23:04:14.940170151Z"
+generated: "2026-12-08T23:05:43.095169111Z"
