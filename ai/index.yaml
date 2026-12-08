@@ -341,6 +341,28 @@ entries:
     version: 0.1.0
   redis-agent-playbook:
   - apiVersion: v2
+    appVersion: 1.1.2
+    created: "2026-12-08T23:01:17.248426263Z"
+    dependencies:
+    - name: redis-iris-onprem-lib
+      repository: https://helm.redis.io/ai
+      version: 0.8.2
+    description: Redis Playbook on-prem control plane and data plane
+    digest: cd3527ac8b73b78a2346e548e102379af0b6a32d03b136dd03a342d8f55b2b12
+    home: https://github.com/Redislabsdev/iris
+    icon: https://raw.githubusercontent.com/RedisLabs/redis-enterprise-helm/main/ai/charts/redis-agent-playbook/icon.svg
+    keywords:
+    - redis
+    - playbook
+    - ai
+    - on-prem
+    kubeVersion: '>=1.28.0-0'
+    name: redis-agent-playbook
+    type: application
+    urls:
+    - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-agent-playbook-1.1.2/redis-agent-playbook-1.1.2.tgz
+    version: 1.1.2
+  - apiVersion: v2
     appVersion: 1.1.1
     created: "2026-11-26T04:58:28.416630532Z"
     dependencies:
@@ -1245,4 +1267,4 @@ entries:
     urls:
     - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-lens-0.10.2/redis-lens-0.10.2.tgz
     version: 0.10.2
-generated: "2026-12-08T22:59:26.315029908Z"
+generated: "2026-12-08T23:01:17.248532692Z"
