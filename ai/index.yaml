@@ -679,6 +679,28 @@ entries:
     version: 0.3.0
   redis-intent-router:
   - apiVersion: v2
+    appVersion: 1.1.2
+    created: "2026-12-08T23:07:21.055305846Z"
+    dependencies:
+    - name: redis-iris-onprem-lib
+      repository: https://helm.redis.io/ai
+      version: 0.8.2
+    description: Redis Intent Router on-prem control plane and data plane
+    digest: 739fb3ee42403ca114f1f22531ccdc93e8eb4fa3023815696894da3bcf19caae
+    home: https://github.com/Redislabsdev/iris
+    keywords:
+    - redis
+    - intent
+    - router
+    - ai
+    - on-prem
+    kubeVersion: '>=1.28.0-0'
+    name: redis-intent-router
+    type: application
+    urls:
+    - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-intent-router-1.1.2/redis-intent-router-1.1.2.tgz
+    version: 1.1.2
+  - apiVersion: v2
     appVersion: 1.1.1
     created: "2026-11-26T04:55:49.382787001Z"
     dependencies:
@@ -1331,4 +1353,4 @@ entries:
     urls:
     - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-lens-0.10.2/redis-lens-0.10.2.tgz
     version: 0.10.2
-generated: "2026-12-08T23:05:43.095169111Z"
+generated: "2026-12-08T23:07:21.055403913Z"
