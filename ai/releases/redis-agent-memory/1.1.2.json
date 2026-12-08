@@ -1,0 +1,64 @@
+{
+  "product": "redis-agent-memory",
+  "deployment": "on-prem",
+  "version": "1.1.2",
+  "release": true,
+  "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+  "components": {
+    "dataplane": {
+      "candidateImage": "docker.io/redislabs/agent-memory:1.1.2",
+      "registryDigest": "sha256:6ca9fb1a05bafb42d5496baa3b6d4534fa50e6d5ad1ec1333c724033d5b47ba3",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:f4def238390faaae6cd5b7983d308a8377504c21881be4b7fd92e4bfbf9006d9"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:d4a7f0387d1b7c2a60a9f6cd325625b0bc596f4a3ccafc904aa173c071d7731a"
+        }
+      ],
+      "publication": {
+        "status": "published",
+        "component": "dataplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/agent-memory:1.1.2",
+        "digest": "sha256:6ca9fb1a05bafb42d5496baa3b6d4534fa50e6d5ad1ec1333c724033d5b47ba3",
+        "reference": "docker.io/redislabs/agent-memory@sha256:6ca9fb1a05bafb42d5496baa3b6d4534fa50e6d5ad1ec1333c724033d5b47ba3"
+      }
+    },
+    "controlplane": {
+      "candidateImage": "docker.io/redislabs/agent-memory-control-plane:1.1.2",
+      "registryDigest": "sha256:c0720108c8f207488b63ed48a175215eaaee106324490bc44d2cb1b4fe861df2",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:4495bede831d41a9588727691701168f47a3ac7836052781df645c1e07614385"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:e5a9ccb64dc763dde7dac67d37c31faf3146aa8ab8ed7b69f41e0ce517ad5701"
+        }
+      ],
+      "publication": {
+        "status": "published",
+        "component": "controlplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/agent-memory-control-plane:1.1.2",
+        "digest": "sha256:c0720108c8f207488b63ed48a175215eaaee106324490bc44d2cb1b4fe861df2",
+        "reference": "docker.io/redislabs/agent-memory-control-plane@sha256:c0720108c8f207488b63ed48a175215eaaee106324490bc44d2cb1b4fe861df2"
+      }
+    }
+  },
+  "chart": "chart/redis-agent-memory-1.1.2.tgz",
+  "publication": {
+    "status": "published",
+    "sourceRun": "https://github.com/redislabsdev/iris/actions/runs/48164888796",
+    "chartSha256": "sha256:024c47511bccfc6f0ef9e60ee26d122307b80c61c6e4f5713079fb6a7ed5c2fa",
+    "contentsDigest": "sha256:1ded50b04d5a5c6651c186a0bdbc12eea31679fd2184d836d9fc27d14c8ad2d1"
+  }
+}

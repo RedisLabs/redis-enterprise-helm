@@ -1,6 +1,6 @@
 dependencies:
 - name: redis-iris-onprem-lib
   repository: https://helm.redis.io/ai
-  version: 0.8.0
-digest: sha256:f4047541a674550de83750cb4eb51f57fb0adb15dbcaa3bd43cc4eed42444bc2
-generated: "2026-11-25T21:29:53.571131154+02:00"
+  version: 0.8.2
+digest: sha256:bd7a90503cce73227e1c8f186cde595b01d8c522ef39f2d0e1e6ae37277f2805
+generated: "2026-12-04T17:23:32.630822842+02:00"
