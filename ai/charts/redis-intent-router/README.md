@@ -225,7 +225,7 @@ schema rejects any other key, and rejects `storage.identityServiceKey`.
 | `controlplane.image.pullPolicy`, `dataplane.image.pullPolicy` | `IfNotPresent` | Image pull policy of each plane. The image tag defaults to the chart version; an empty tag is refused. |
 | `controlplane.service.type`, `dataplane.service.type` | `ClusterIP` | Kubernetes Service type of each plane. |
 | `serviceAccount.create`, `serviceAccount.name`, `serviceAccount.annotations` | `true`, `""`, `{}` | The ServiceAccount both planes run as. An empty name uses the release's. |
-| `podSecurityContext` | non-root user and group `65532`, `RuntimeDefault` seccomp | Pod-level security context of both planes. |
+| `podSecurityContext` | namespace-assigned IDs on OpenShift, `65532` on Kubernetes, `RuntimeDefault` seccomp | Pod-level security context of both planes. |
 | `securityContext` | no privilege escalation, all capabilities dropped, read-only root filesystem | Container-level security context of both planes. |
 | `dataplane.oidc.enabled` | `null` (`false`) | Accept operator IdP access tokens on the data plane. Agent keys stay enabled. |
 | `dataplane.oidc.issuer`, `dataplane.oidc.jwksURI` | `""` | The IdP issuer and the JWKS URI of its signing keys. OIDC needs both. |

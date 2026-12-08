@@ -1,0 +1,109 @@
+{
+  "product": "redis-intent-router",
+  "deployment": "on-prem",
+  "version": "1.1.2",
+  "release": true,
+  "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+  "components": {
+    "controlplane": {
+      "candidateImage": "docker.io/redislabs/iris-intent-router-control:1.1.2",
+      "localImage": "intent-controlplane-onprem:1.1.2",
+      "artifact": "images/oci-intent-cp-onprem.tar",
+      "registryDigest": "sha256:faab403e96c51055942625400d8e476a0e3b27e8643049d5c7ca47dc08b0b534",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:b6bb0a74df94e2d951c0b1e2bd2e630de7f262cba724573801eb3dcfbe9d5ea5",
+          "imageId": "sha256:f38c7a20a4e3b7c8daedc16ae722f1ab8cbfc07d585ade06b2417b6ab079b345"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:4845229a7cb4b1c6f81a30209b80835425b6e7981f82c3b22d2b223054174eaa",
+          "imageId": "sha256:8fc938073e05df054c689d6d3f62ba6e6f4373afdeb5032e7c143bf470edd050"
+        }
+      ],
+      "archiveSha256": "sha256:853721f08aa9d7aa5c201eaeccfc6fe4fd740942968f5e170f79a2dae1c1ebe1",
+      "publication": {
+        "status": "published",
+        "component": "controlplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/iris-intent-router-control:1.1.2",
+        "digest": "sha256:faab403e96c51055942625400d8e476a0e3b27e8643049d5c7ca47dc08b0b534",
+        "reference": "docker.io/redislabs/iris-intent-router-control@sha256:faab403e96c51055942625400d8e476a0e3b27e8643049d5c7ca47dc08b0b534",
+        "platforms": [
+          {
+            "os": "linux",
+            "architecture": "amd64",
+            "digest": "sha256:b6bb0a74df94e2d951c0b1e2bd2e630de7f262cba724573801eb3dcfbe9d5ea5",
+            "imageId": "sha256:f38c7a20a4e3b7c8daedc16ae722f1ab8cbfc07d585ade06b2417b6ab079b345"
+          },
+          {
+            "os": "linux",
+            "architecture": "arm64",
+            "digest": "sha256:4845229a7cb4b1c6f81a30209b80835425b6e7981f82c3b22d2b223054174eaa",
+            "imageId": "sha256:8fc938073e05df054c689d6d3f62ba6e6f4373afdeb5032e7c143bf470edd050"
+          }
+        ]
+      }
+    },
+    "dataplane": {
+      "candidateImage": "docker.io/redislabs/iris-intent-router-data:1.1.2",
+      "localImage": "intent-dataplane-onprem:1.1.2",
+      "artifact": "images/oci-intent-dp-onprem.tar",
+      "registryDigest": "sha256:23630a9c7a90166d1bb5d3dc733678a1fb0cf61e6c789e2f50886b1293186007",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:6659fc04cc02c7e217d0c5c79e1bda546d53e0b0aeccaded32852dc96e840acb",
+          "imageId": "sha256:6e863063ba7d068858900ff6d26801f22286e2a45154cf17d2fe54bfd79fce27"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:169ee919bb5f761653fed5bf49242af3b0d25ff54035b9f0fab15a16d5faa624",
+          "imageId": "sha256:2a92f5961df6c5178896547eb8529f17e4c77d81834aa9e543c759410ee29c92"
+        }
+      ],
+      "archiveSha256": "sha256:9c7176b43fa6d69330c71268df8d46d8bb12fadc263d5dddfdbaaa6605da788b",
+      "publication": {
+        "status": "published",
+        "component": "dataplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/iris-intent-router-data:1.1.2",
+        "digest": "sha256:23630a9c7a90166d1bb5d3dc733678a1fb0cf61e6c789e2f50886b1293186007",
+        "reference": "docker.io/redislabs/iris-intent-router-data@sha256:23630a9c7a90166d1bb5d3dc733678a1fb0cf61e6c789e2f50886b1293186007",
+        "platforms": [
+          {
+            "os": "linux",
+            "architecture": "amd64",
+            "digest": "sha256:6659fc04cc02c7e217d0c5c79e1bda546d53e0b0aeccaded32852dc96e840acb",
+            "imageId": "sha256:6e863063ba7d068858900ff6d26801f22286e2a45154cf17d2fe54bfd79fce27"
+          },
+          {
+            "os": "linux",
+            "architecture": "arm64",
+            "digest": "sha256:169ee919bb5f761653fed5bf49242af3b0d25ff54035b9f0fab15a16d5faa624",
+            "imageId": "sha256:2a92f5961df6c5178896547eb8529f17e4c77d81834aa9e543c759410ee29c92"
+          }
+        ]
+      }
+    }
+  },
+  "chart": "chart/redis-intent-router-1.1.2.tgz",
+  "imageValues": "intent-images.values.json",
+  "sbom": "sbom/",
+  "openapi": [
+    "openapi/intent-controlplane.openapi.json",
+    "openapi/intent-dataplane.openapi.json",
+    "openapi/intent-grant-validation.openapi.json"
+  ],
+  "publication": {
+    "status": "published",
+    "sourceRun": "https://github.com/redislabsdev/iris/actions/runs/48164939122",
+    "chartSha256": "sha256:160628804b503c6716d0e46cb2fb0eb24c8431b0acb37d826f79d4573d932b67",
+    "contentsDigest": "sha256:c2eed6f035392313ca01cbef9b6e2b5e063d5c85c02ed6ed7ba7b18b451073bd"
+  }
+}

@@ -93,6 +93,8 @@ checksum/tls-ca: {{ .Values.tls.caCertSecretChecksum | quote }}
 {{ include "redis-intent-router.commonTLSVolume" . }}
 {{- end }}
 
+{{- $contexts := deepCopy (pick .Values "podSecurityContext" "securityContext") -}}
+{{- include "redis-onprem.resolvePodIDs" (dict "contexts" $contexts "root" .) -}}
 {{- include "redis-onprem.controlplane.deployment" (dict
   "root" .
   "name" (include "redis-intent-router.controlplaneName" .)
@@ -106,10 +108,10 @@ checksum/tls-ca: {{ .Values.tls.caCertSecretChecksum | quote }}
   "imagePullSecrets" (include "redis-intent-router.imagePullSecrets" . | fromJsonArray)
   "serviceAccountName" (include "redis-intent-router.serviceAccountName" .)
   "automountServiceAccountToken" false
-  "podSecurityContext" .Values.podSecurityContext
+  "podSecurityContext" $contexts.podSecurityContext
   "containerName" "controlplane"
   "argsTemplate" "redis-intent-router.controlplaneArgs"
-  "containerSecurityContext" .Values.securityContext
+  "containerSecurityContext" $contexts.securityContext
   "image" .Values.controlplane.image
   "envTemplate" "redis-intent-router.controlplaneEnv"
   "port" .Values.controlplane.service.port
