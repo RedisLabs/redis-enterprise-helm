@@ -1,0 +1,114 @@
+{
+  "product": "redis-context-gateway",
+  "deployment": "on-prem",
+  "version": "1.1.2",
+  "release": true,
+  "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+  "components": {
+    "controlplane": {
+      "candidateImage": "docker.io/redislabs/iris-context-gateway-control:1.1.2",
+      "localImage": "redislabs/iris-context-gateway-control:1.1.2",
+      "artifact": "images/oci-context-gateway-controlplane-onprem.tar",
+      "registryDigest": "sha256:0833dde26418873637e5ce19cbe0d1e522cf46cdcb0471373e7800474d4517b7",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:6a6c3f765a4d2d2754a2cea37a8d5afce238bee0eadd15d882a2c932a3d77789",
+          "imageId": "sha256:087e5f1ba30d6bd59ecd3f7a6d0645a50363a4993d419b5ed4cb0ac4c44caadb"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:1242bd6e982f1842f781e1264faa22eab49336857e9d5ce9482786dfcbaf38f4",
+          "imageId": "sha256:b83fa8fdf689c284af596aac1ae642a812f1c352efcfe7fca4fd9b61156e7477"
+        }
+      ],
+      "archiveSha256": "sha256:278842a830eb2bc81f26d09e8a208d7ab485f5cbb955e15203717281f67a307a",
+      "publication": {
+        "status": "published",
+        "component": "controlplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/iris-context-gateway-control:1.1.2",
+        "digest": "sha256:0833dde26418873637e5ce19cbe0d1e522cf46cdcb0471373e7800474d4517b7",
+        "reference": "docker.io/redislabs/iris-context-gateway-control@sha256:0833dde26418873637e5ce19cbe0d1e522cf46cdcb0471373e7800474d4517b7",
+        "platforms": [
+          {
+            "os": "linux",
+            "architecture": "amd64",
+            "digest": "sha256:6a6c3f765a4d2d2754a2cea37a8d5afce238bee0eadd15d882a2c932a3d77789",
+            "imageId": "sha256:087e5f1ba30d6bd59ecd3f7a6d0645a50363a4993d419b5ed4cb0ac4c44caadb"
+          },
+          {
+            "os": "linux",
+            "architecture": "arm64",
+            "digest": "sha256:1242bd6e982f1842f781e1264faa22eab49336857e9d5ce9482786dfcbaf38f4",
+            "imageId": "sha256:b83fa8fdf689c284af596aac1ae642a812f1c352efcfe7fca4fd9b61156e7477"
+          }
+        ]
+      }
+    },
+    "dataplane": {
+      "candidateImage": "docker.io/redislabs/iris-context-gateway-data:1.1.2",
+      "localImage": "redislabs/iris-context-gateway-data:1.1.2",
+      "artifact": "images/oci-context-gateway-dataplane.tar",
+      "registryDigest": "sha256:46112e40fdb1f9385ad7afdbf3bd75c99e6ddd2f0c3d7e22795581349c552dd2",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:78f2023fc392f381cd261bc6884f2f8ad63726d15dab2513810cbf8d0be118fa",
+          "imageId": "sha256:e8f00e250e3540640899a5194d0659b83fa53bf77d1ad0e4c336b76238864458"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:6740e74cf6587788b394dd9dc99af968ed9c8003766198529588b9cf279819b4",
+          "imageId": "sha256:92f9027c63e846f5488aa3d3135b3b77fdc18fdbd10768d739570e2a03fedc49"
+        }
+      ],
+      "archiveSha256": "sha256:1a66aa33ad8b7b21389a6760e1dcecfdcb07a9997017d12bf14fc09f087ce242",
+      "publication": {
+        "status": "published",
+        "component": "dataplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/iris-context-gateway-data:1.1.2",
+        "digest": "sha256:46112e40fdb1f9385ad7afdbf3bd75c99e6ddd2f0c3d7e22795581349c552dd2",
+        "reference": "docker.io/redislabs/iris-context-gateway-data@sha256:46112e40fdb1f9385ad7afdbf3bd75c99e6ddd2f0c3d7e22795581349c552dd2",
+        "platforms": [
+          {
+            "os": "linux",
+            "architecture": "amd64",
+            "digest": "sha256:78f2023fc392f381cd261bc6884f2f8ad63726d15dab2513810cbf8d0be118fa",
+            "imageId": "sha256:e8f00e250e3540640899a5194d0659b83fa53bf77d1ad0e4c336b76238864458"
+          },
+          {
+            "os": "linux",
+            "architecture": "arm64",
+            "digest": "sha256:6740e74cf6587788b394dd9dc99af968ed9c8003766198529588b9cf279819b4",
+            "imageId": "sha256:92f9027c63e846f5488aa3d3135b3b77fdc18fdbd10768d739570e2a03fedc49"
+          }
+        ]
+      }
+    }
+  },
+  "chart": "chart/redis-context-gateway-1.1.2.tgz",
+  "imageValues": "context-gateway-images.values.json",
+  "sbom": "sbom/",
+  "openapi": [
+    "openapi/context-gateway-controlplane.openapi.json"
+  ],
+  "validation": {
+    "identityService": {
+      "chart": "redis-ai/iris-identity-service",
+      "version": "1.1.2",
+      "resolvedFrom": "release version"
+    }
+  },
+  "publication": {
+    "status": "published",
+    "sourceRun": "https://github.com/redislabsdev/iris/actions/runs/48164910112",
+    "chartSha256": "sha256:1f685b88f9a52a43a1b11defe89a848b2262c0edb2622d66cdb41a44834342f0",
+    "contentsDigest": "sha256:d6456e7ec39c478ef251266a0f074cd26d723944b0abbb3e2bdaddfeff936ee8"
+  }
+}

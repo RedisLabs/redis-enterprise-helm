@@ -217,10 +217,11 @@ KV path. Create a `gateway-credential-redis` class whose `config.yaml` contains
 the credential Redis fragment above. Create analogous classes for `license` (file `license`), `keyring`
 (file `k1`), `admin`, `internal`, and `runtime` (file `token`). Bind the Vault
 role to both generated component ServiceAccounts and the installation namespace.
-File permissions must allow UID/GID 65532 to read the files. The Vault example
+File permissions must allow the pod's identity to read the files. OpenShift assigns
+the UID and groups. On other Kubernetes clusters the chart sets them to 65532. The Vault example
 uses numeric mode `0444` because CSI files can remain owned by root even when
 the pod sets a filesystem group. The files are mounted read-only in each pod.
-Kubernetes Secret volumes use mode `0440` with filesystem group 65532.
+Kubernetes Secret volumes use mode `0440` with the pod's filesystem group.
 Keep the admin-token, grant-validation-token, and Vault writer CSI classes
 separate from every class mounted by the data plane. CSI mounts the whole
 provider directory, even when the application reads only one named file.
@@ -902,15 +903,32 @@ overlay order, and explicit digests contribute to rollout annotations.
 
 To rotate encryption keys:
 
-1. Add `k2` to the external keyring and `credentialStorage.redis.keyFiles`. Keep `k1` active.
-   Update `credentialStorage.redis.keyring.checksum` and upgrade both planes. Both can now read
-   either key. Wait for both rollouts.
-2. Set `credentialStorage.redis.activeKeyId: k2` and upgrade. New credential writes use `k2`;
-   existing credentials still open with `k1`.
+The steps call the current key `k1` and the new one `k2`. Give the new key an ID and
+filename the keyring has never used, such as today's date (`k20261203`), and write it
+down. Never overwrite a key file that exists, not even one whose entry you removed:
+records written with it may still exist. If an earlier rotation stopped partway, use
+the key it added and continue with the step after the last one that finished.
+
+1. Add `k2` to the external keyring, without replacing any existing file, and to
+   `credentialStorage.redis.keyFiles`. Keep `k1` active. Update
+   `credentialStorage.redis.keyring.checksum` and upgrade both planes. Wait for both
+   rollouts (`kubectl rollout status`, as after the install). Every Pod can then read
+   either key, and still writes with `k1`.
+2. Set `credentialStorage.redis.activeKeyId: k2`, upgrade, and wait for both rollouts
+   again. New credential writes use `k2`; existing credentials still open with `k1`.
+   Until both rollouts finish, a Pod of the previous revision writes with `k1`: change
+   no credential before then.
 3. Rewrite remaining referenced credentials through the application API before
    considering removal of `k1`. There is no automatic re-encryption or retirement
    check. Keep `k1` if you cannot prove it is unused, including for rollback and
-   retained backups.
+   retained backups. A rewrite stores a new record and leaves the previous one,
+   encrypted with `k1`, in Redis: if `k1` may be exposed, revoke or rotate each
+   credential at its provider before you send the new value, so that the old record
+   holds only a revoked credential.
+4. Roll back only to a revision whose `activeKeyId` is a key that is not exposed, and
+   whose `keyFiles` still list every key that records you need were written with,
+   `k1` included. If `k1` may be exposed, the revision of step 1 still writes with it:
+   do not roll back to it or to any earlier revision.
 
 Uninstall with `helm uninstall gateway`. The chart has no database, Secret,
 SecretProviderClass, cleanup hook, or storage deletion resource. External data and

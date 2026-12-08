@@ -175,7 +175,7 @@ controlplane:
 
   image:
     repository: redislabs/iris-context-gateway-control
-    tag: "1.1.1"
+    tag: "1.1.2"
     pullPolicy: IfNotPresent
 
   replicaCount: 1
@@ -311,7 +311,7 @@ dataplane:
 
   image:
     repository: redislabs/iris-context-gateway-data
-    tag: "1.1.1"
+    tag: "1.1.2"
     pullPolicy: IfNotPresent
 
   replicaCount: 1
