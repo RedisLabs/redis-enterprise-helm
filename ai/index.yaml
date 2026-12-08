@@ -134,6 +134,22 @@ entries:
     version: 0.0.1
   redis-agent-memory:
   - apiVersion: v2
+    appVersion: 1.1.2
+    created: "2026-12-08T22:59:26.31487792Z"
+    dependencies:
+    - name: redis-iris-onprem-lib
+      repository: https://helm.redis.io/ai
+      version: 0.8.2
+    description: Helm chart to deploy Redis Agent Memory for on-premises deployment.
+    digest: 620d2a546a24b5d1b136d16b26d8ac9ca382b274fddae4215e61ee70e8cb957c
+    icon: https://raw.githubusercontent.com/RedisLabs/redis-enterprise-helm/main/ai/charts/redis-agent-memory/icon.svg
+    kubeVersion: '>=1.28.0-0'
+    name: redis-agent-memory
+    type: application
+    urls:
+    - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-agent-memory-1.1.2/redis-agent-memory-1.1.2.tgz
+    version: 1.1.2
+  - apiVersion: v2
     appVersion: 1.1.1
     created: "2026-11-26T04:48:04.248131897Z"
     dependencies:
@@ -1229,4 +1245,4 @@ entries:
     urls:
     - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-lens-0.10.2/redis-lens-0.10.2.tgz
     version: 0.10.2
-generated: "2026-12-08T20:51:23.625127283Z"
+generated: "2026-12-08T22:59:26.315029908Z"
