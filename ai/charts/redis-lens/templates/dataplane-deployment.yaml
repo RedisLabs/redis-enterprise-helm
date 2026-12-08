@@ -101,6 +101,8 @@ checksum/license: {{ . | quote }}
   "livenessProbe" (dict "httpGet" (dict "path" "/health/liveness" "port" "http") "initialDelaySeconds" 5 "periodSeconds" 10)
   "readinessProbe" (dict "httpGet" (dict "path" "/health/readiness" "port" "http") "initialDelaySeconds" 3 "periodSeconds" 5) -}}
 
+{{- $contexts := deepCopy (pick .Values "podSecurityContext" "securityContext") -}}
+{{- include "redis-onprem.resolvePodIDs" (dict "contexts" $contexts "root" .) -}}
 {{- include "redis-onprem.dataplane.deployment" (merge (dict
   "root" .
   "name" (include "redis-lens.dataplaneName" .)
@@ -115,10 +117,10 @@ checksum/license: {{ . | quote }}
   "imagePullSecrets" (include "redis-lens.suite" . | fromJson).imagePullSecrets
   "serviceAccountName" (include "redis-lens.serviceAccountName" .)
   "automountServiceAccountToken" false
-  "podSecurityContext" .Values.podSecurityContext
+  "podSecurityContext" $contexts.podSecurityContext
   "containerName" "dataplane"
   "argsTemplate" "redis-lens.dataplaneArgs"
-  "containerSecurityContext" .Values.securityContext
+  "containerSecurityContext" $contexts.securityContext
   "image" .Values.dataplane.image
   "envTemplate" "redis-lens.dataplaneEnv"
   "port" .Values.dataplane.service.port
@@ -147,10 +149,10 @@ checksum/license: {{ . | quote }}
   "imagePullSecrets" (include "redis-lens.suite" . | fromJson).imagePullSecrets
   "serviceAccountName" (include "redis-lens.serviceAccountName" .)
   "automountServiceAccountToken" false
-  "podSecurityContext" .Values.podSecurityContext
+  "podSecurityContext" $contexts.podSecurityContext
   "containerName" "worker"
   "argsTemplate" "redis-lens.workerArgs"
-  "containerSecurityContext" .Values.securityContext
+  "containerSecurityContext" $contexts.securityContext
   "image" .Values.dataplane.image
   "envTemplate" "redis-lens.workerEnv"
   "port" .Values.dataplane.service.port
