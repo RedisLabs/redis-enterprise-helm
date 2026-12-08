@@ -1,5 +1,13 @@
 # Iris user interface chart changes
 
+## 1.1.2
+
+- Let OpenShift assign pod IDs under `restricted-v2`. Set
+  `global.openshiftUseNamespaceIDs: false` before upgrading an existing
+  `anyuid` release to retain its numeric defaults.
+
+Requests to unconfigured Iris UI API routes now return a JSON 404 (MOD-21637).
+
 ## 1.1.1
 
 - The UI gateway release gate blocks fixable critical findings from Docker Scout.
