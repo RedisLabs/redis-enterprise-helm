@@ -83,6 +83,20 @@
         }
       }
     },
+    "podSecurityContext": {
+      "type": "object",
+      "properties": {
+        "runAsUser": { "$ref": "#/definitions/runAsID" },
+        "runAsGroup": { "$ref": "#/definitions/runAsID" }
+      }
+    },
+    "securityContext": {
+      "type": "object",
+      "properties": {
+        "runAsUser": { "$ref": "#/definitions/runAsID" },
+        "runAsGroup": { "$ref": "#/definitions/runAsID" }
+      }
+    },
     "tls": {
       "type": "object",
       "required": [
@@ -406,7 +420,10 @@
     },
     "global": {
       "type": "object",
-      "description": "Umbrella-chart fallbacks read when the local value is empty: security.profile, imagePullSecrets, tls.caCertSecret."
+      "description": "Umbrella-chart fallbacks read when the local value is empty: security.profile, imagePullSecrets, tls.caCertSecret.",
+      "properties": {
+        "openshiftUseNamespaceIDs": { "type": "boolean" }
+      }
     },
     "tests": {
       "type": "object",
@@ -519,6 +536,12 @@
     }
   },
   "definitions": {
+    "runAsID": {
+      "anyOf": [
+        { "type": "integer", "minimum": 0 },
+        { "const": "auto" }
+      ]
+    },
     "secretReference": {
       "type": "object",
       "required": [
