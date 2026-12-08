@@ -1,4 +1,4 @@
-{{- /* Renders redis-onprem.deployment and redis-onprem.pdb from .Values.workload; nothing when unset. */ -}}
+{{- /* Render workload helpers on demand. */ -}}
 {{- define "fixture.labels" -}}
 app.kubernetes.io/name: fixture
 {{- end -}}
@@ -16,4 +16,11 @@ app.kubernetes.io/name: fixture
 ---
 {{ . }}
 {{- end }}
+{{- end }}
+{{- if .Values.securityProfileTest }}
+---
+{{ include "redis-onprem.securityProfileTest" (dict
+  "root" . "enabled" true "name" "fixture" "labelsTemplate" "fixture.labels"
+  "serviceAccountName" "fixture" "deploymentName" "fixture" "securityProfile" "default"
+) }}
 {{- end }}

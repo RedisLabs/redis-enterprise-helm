@@ -19,7 +19,10 @@
   "properties": {
     "global": {
       "type": "object",
-      "description": "Shared Iris globals. Only imagePullSecrets, security.profile and tls.caCertSecret are read, as fallbacks."
+      "description": "Shared Iris globals, including fallbacks for imagePullSecrets, security.profile and tls.caCertSecret.",
+      "properties": {
+        "openshiftUseNamespaceIDs": { "type": "boolean" }
+      }
     },
     "redis-iris-onprem-lib": {
       "type": "object",
@@ -249,7 +252,14 @@
     },
     "podAnnotations": { "type": "object" },
     "podLabels": { "type": "object" },
-    "podSecurityContext": { "type": "object" },
+    "podSecurityContext": {
+      "type": "object",
+      "properties": {
+        "runAsUser": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "const": "auto" }] },
+        "runAsGroup": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "const": "auto" }] },
+        "fsGroup": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "const": "auto" }] }
+      }
+    },
     "securityContext": { "type": "object" },
     "livenessProbe": { "type": "object" },
     "readinessProbe": { "type": "object" },

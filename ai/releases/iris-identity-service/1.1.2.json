@@ -1,0 +1,40 @@
+{
+  "product": "iris-identity-service",
+  "deployment": "on-prem",
+  "version": "1.1.2",
+  "release": true,
+  "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+  "components": {
+    "identity-service": {
+      "candidateImage": "docker.io/redislabs/iris-identity-service:1.1.2",
+      "registryDigest": "sha256:be5d6fd77bf851de6b49c831d68ded13d3c90620d929850c5efeeaa1bdc511bc",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:62d567bdb4466143693a9188e27f1c15e4105e2b3c03fd7ba1133e40ce78ab65"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:c96d0f2a988275e0f218701776db282497bff27b58e29d45c3021bf32f177a10"
+        }
+      ],
+      "publication": {
+        "status": "published",
+        "component": "identity-service",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/iris-identity-service:1.1.2",
+        "digest": "sha256:be5d6fd77bf851de6b49c831d68ded13d3c90620d929850c5efeeaa1bdc511bc",
+        "reference": "docker.io/redislabs/iris-identity-service@sha256:be5d6fd77bf851de6b49c831d68ded13d3c90620d929850c5efeeaa1bdc511bc"
+      }
+    }
+  },
+  "chart": "chart/iris-identity-service-1.1.2.tgz",
+  "publication": {
+    "status": "published",
+    "sourceRun": "https://github.com/redislabsdev/iris/actions/runs/48137318433",
+    "chartSha256": "sha256:84f36546ba395513b25e7d70ce65b41ecbf3994c8845c76030ccb55a3b505adb",
+    "contentsDigest": "sha256:fced01d0c3744a79f9344b81e64a92fa8431ecfb959cda45ac7c031235d90c6f"
+  }
+}
