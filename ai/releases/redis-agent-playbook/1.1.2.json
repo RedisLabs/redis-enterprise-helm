@@ -1,0 +1,109 @@
+{
+  "product": "redis-agent-playbook",
+  "deployment": "on-prem",
+  "version": "1.1.2",
+  "release": true,
+  "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+  "components": {
+    "controlplane": {
+      "candidateImage": "docker.io/redislabs/iris-agent-playbook-control:1.1.2",
+      "localImage": "playbook-controlplane-onprem:1.1.2",
+      "artifact": "images/oci-playbook-cp-onprem.tar",
+      "registryDigest": "sha256:ec58f6bd1e2c53a26854a880cbe505dd7dc9cfa7518b9097afb53a6a083eb522",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:1f098425a87349d807264554a4313eb8d212d4607ece25c6f09ce60ad9f8a457",
+          "imageId": "sha256:4584e40a32426216c2afc0488368f81b7d72e6c27820ece37653e9ce98c03951"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:fc19a4bf6a26f5faa158e3bcf38b1d2e48b05a3511d02c612a5436844e436376",
+          "imageId": "sha256:f29c0c6bfd47eb2aa981a7ffd365ee0eac3051f127216430d5e1a19c0135d105"
+        }
+      ],
+      "archiveSha256": "sha256:f202a894202b9d46c7b22ae8bf30ffdec32d434a4dee6fbb195ccb1a5244b8bd",
+      "publication": {
+        "status": "published",
+        "component": "controlplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/iris-agent-playbook-control:1.1.2",
+        "digest": "sha256:ec58f6bd1e2c53a26854a880cbe505dd7dc9cfa7518b9097afb53a6a083eb522",
+        "reference": "docker.io/redislabs/iris-agent-playbook-control@sha256:ec58f6bd1e2c53a26854a880cbe505dd7dc9cfa7518b9097afb53a6a083eb522",
+        "platforms": [
+          {
+            "os": "linux",
+            "architecture": "amd64",
+            "digest": "sha256:1f098425a87349d807264554a4313eb8d212d4607ece25c6f09ce60ad9f8a457",
+            "imageId": "sha256:4584e40a32426216c2afc0488368f81b7d72e6c27820ece37653e9ce98c03951"
+          },
+          {
+            "os": "linux",
+            "architecture": "arm64",
+            "digest": "sha256:fc19a4bf6a26f5faa158e3bcf38b1d2e48b05a3511d02c612a5436844e436376",
+            "imageId": "sha256:f29c0c6bfd47eb2aa981a7ffd365ee0eac3051f127216430d5e1a19c0135d105"
+          }
+        ]
+      }
+    },
+    "dataplane": {
+      "candidateImage": "docker.io/redislabs/iris-agent-playbook-data:1.1.2",
+      "localImage": "playbook-dataplane-onprem:1.1.2",
+      "artifact": "images/oci-playbook-dp.tar",
+      "registryDigest": "sha256:9f38ae10087512f78f23cdf13de6ad3b163c1c80a5bbf1b49c9c43dd40c0d0da",
+      "platforms": [
+        {
+          "os": "linux",
+          "architecture": "amd64",
+          "digest": "sha256:40a16cd555c4a331fcee2f630a049b33b4fc1c6871ee955cee37188c034a6f74",
+          "imageId": "sha256:0d1052a55740f0eb2a8810aac1d4be0f7e707b58e00fb9b273c1f95005db7368"
+        },
+        {
+          "os": "linux",
+          "architecture": "arm64",
+          "digest": "sha256:d81af99c7527e42f9494184db778693ed7ce36c5c703e6a9a53b396282b5dfa6",
+          "imageId": "sha256:068af57f06958f05d1634d5315c612988544e72c54c302afed4cba45aefa0634"
+        }
+      ],
+      "archiveSha256": "sha256:9485bdde0fc94fee601cc019bffff53b56bf617b7cb94f82127c7367cbbc7d59",
+      "publication": {
+        "status": "published",
+        "component": "dataplane",
+        "commit": "9c2f684dabd40da44f5c86c9ed9b9e2b6d07baa8",
+        "image": "docker.io/redislabs/iris-agent-playbook-data:1.1.2",
+        "digest": "sha256:9f38ae10087512f78f23cdf13de6ad3b163c1c80a5bbf1b49c9c43dd40c0d0da",
+        "reference": "docker.io/redislabs/iris-agent-playbook-data@sha256:9f38ae10087512f78f23cdf13de6ad3b163c1c80a5bbf1b49c9c43dd40c0d0da",
+        "platforms": [
+          {
+            "os": "linux",
+            "architecture": "amd64",
+            "digest": "sha256:40a16cd555c4a331fcee2f630a049b33b4fc1c6871ee955cee37188c034a6f74",
+            "imageId": "sha256:0d1052a55740f0eb2a8810aac1d4be0f7e707b58e00fb9b273c1f95005db7368"
+          },
+          {
+            "os": "linux",
+            "architecture": "arm64",
+            "digest": "sha256:d81af99c7527e42f9494184db778693ed7ce36c5c703e6a9a53b396282b5dfa6",
+            "imageId": "sha256:068af57f06958f05d1634d5315c612988544e72c54c302afed4cba45aefa0634"
+          }
+        ]
+      }
+    }
+  },
+  "chart": "chart/redis-agent-playbook-1.1.2.tgz",
+  "imageValues": "playbook-images.values.json",
+  "sbom": "sbom/",
+  "openapi": [
+    "openapi/playbook-controlplane.openapi.json",
+    "openapi/playbook-dataplane.openapi.json",
+    "openapi/playbook-grant-validation.openapi.json"
+  ],
+  "publication": {
+    "status": "published",
+    "sourceRun": "https://github.com/redislabsdev/iris/actions/runs/48164900282",
+    "chartSha256": "sha256:daeeabbaeb4d03ebaabc48eb0c3386524385e6c3aa1d6dfbb911b11e65a2c185",
+    "contentsDigest": "sha256:0cebc6a5f7bbdc9f8cc600c974ba018e7ff4e84715a137b03217bf07d08a7f14"
+  }
+}
