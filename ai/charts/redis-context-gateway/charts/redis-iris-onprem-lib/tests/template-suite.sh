@@ -222,6 +222,28 @@ out=$(workload --set-json 'workload.podAnnotations={"a":"b"}')
 has "$out" "        a: b" "standalone renders the local annotations unchanged"
 lacks "$out" "iris.redis.io/config-revision" "standalone renders no revision"
 
+echo "== redis-onprem.securityProfileTest security contexts =="
+assert_hook_context() {
+  has "$1" '    "helm.sh/hook": test' "the security-profile Pod is a Helm test"
+  has "$1" "    runAsNonRoot: true" "the hook requires non-root execution"
+  has "$1" "      type: RuntimeDefault" "the hook uses the runtime seccomp profile"
+  has "$1" "        allowPrivilegeEscalation: false" "the hook cannot escalate privileges"
+  has "$1" "            - ALL" "the hook drops all capabilities"
+}
+out=$(render --show-only templates/workloads.yaml --set securityProfileTest=true)
+assert_hook_context "$out"
+has "$out" "    runAsUser: 65532" "Kubernetes uses a numeric non-root user"
+has "$out" "    runAsGroup: 65532" "Kubernetes uses a numeric non-root group"
+out=$(render --show-only templates/workloads.yaml --set securityProfileTest=true --api-versions security.openshift.io/v1)
+assert_hook_context "$out"
+lacks "$out" "runAsUser:" "OpenShift assigns the user ID"
+lacks "$out" "runAsGroup:" "OpenShift uses namespace defaults for group IDs"
+out=$(render --show-only templates/workloads.yaml --set securityProfileTest=true --api-versions security.openshift.io/v1 \
+  --set global.openshiftUseNamespaceIDs=false)
+assert_hook_context "$out"
+has "$out" "    runAsUser: 65532" "OpenShift anyuid keeps the numeric non-root user"
+has "$out" "    runAsGroup: 65532" "OpenShift anyuid keeps the numeric group"
+
 if (( failures > 0 )); then
   echo "$failures suite helper assertion(s) failed" >&2
   exit 1
