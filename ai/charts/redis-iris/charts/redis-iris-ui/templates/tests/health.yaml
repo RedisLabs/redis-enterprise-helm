@@ -1,4 +1,5 @@
 {{- if .Values.tests.enabled }}
+{{- $useNamespaceIDs := and (.Capabilities.APIVersions.Has "security.openshift.io/v1") (dig "openshiftUseNamespaceIDs" true (default (dict) .Values.global)) }}
 apiVersion: v1
 kind: Pod
 metadata:
@@ -12,8 +13,10 @@ spec:
   automountServiceAccountToken: false
   securityContext:
     runAsNonRoot: true
+    {{- if not $useNamespaceIDs }}
     runAsUser: 65532
     runAsGroup: 65532
+    {{- end }}
     seccompProfile:
       type: RuntimeDefault
   containers:
@@ -26,8 +29,6 @@ spec:
             - ALL
         readOnlyRootFilesystem: true
         runAsNonRoot: true
-        runAsUser: 65532
-        runAsGroup: 65532
       command:
         - sh
         - -ec

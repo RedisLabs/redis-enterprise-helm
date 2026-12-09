@@ -35,10 +35,11 @@ security:
   # dataplane.identityServiceBaseURL.
   profile: ""
 
+# An auto UID or GID uses the OpenShift namespace allocation, or 65532 on Kubernetes.
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 65532
-  runAsGroup: 65532
+  runAsUser: auto
+  runAsGroup: auto
   seccompProfile:
     type: RuntimeDefault
 
@@ -49,8 +50,8 @@ securityContext:
       - ALL
   readOnlyRootFilesystem: true
   runAsNonRoot: true
-  runAsUser: 65532
-  runAsGroup: 65532
+  runAsUser: auto
+  runAsGroup: auto
 
 tls:
   # Optional Secret containing additional CA certificates (falls back to
@@ -139,7 +140,7 @@ controlplane:
   image:
     repository: redislabs/iris-intent-router-control
     # The image release this chart version ships; override to run another.
-    tag: "1.1.1"
+    tag: "1.1.2"
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP
@@ -191,7 +192,7 @@ dataplane:
   image:
     repository: redislabs/iris-intent-router-data
     # The image release this chart version ships; override to run another.
-    tag: "1.1.1"
+    tag: "1.1.2"
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP

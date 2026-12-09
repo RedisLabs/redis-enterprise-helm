@@ -89,9 +89,47 @@ assert_count "$OUT" "kind: Ingress" 0
 assert_count "$BARE_OUT" "kind: Ingress" 0
 assert_contains "$OUT" "type: ClusterIP"
 
-# Rootless nginx (docs/standards/docker.md "Use Rootless images").
-assert_count "$OUT" "runAsNonRoot: true" 2
+# Standard Kubernetes retains the explicit identity in both security contexts.
 assert_count "$OUT" "runAsUser: 101" 2
+assert_count "$OUT" "runAsGroup: 101" 2
+IDENTITY_OUT="$(mktemp)"
+render_gateway() {
+  helm template ui-identity "$CHART" -f "$VALUES" --show-only templates/deployment.yaml "$@" >"$IDENTITY_OUT"
+}
+render_gateway -f "$CHART/values.yaml"
+assert_count "$IDENTITY_OUT" "runAsUser: 101" 2
+assert_count "$IDENTITY_OUT" "runAsGroup: 101" 2
+render_gateway --api-versions security.openshift.io/v1
+assert_absent "$IDENTITY_OUT" "runAsUser:"
+assert_absent "$IDENTITY_OUT" "runAsGroup:"
+for manifest in "$OUT" "$IDENTITY_OUT"; do
+  assert_count "$manifest" "runAsNonRoot: true" 2
+  assert_contains "$manifest" $'seccompProfile:\n          type: RuntimeDefault'
+  assert_contains "$manifest" "allowPrivilegeEscalation: false"
+  assert_contains "$manifest" $'capabilities:\n              drop:\n              - ALL'
+done
+# A release kept on anyuid keeps the nginx IDs.
+render_gateway --api-versions security.openshift.io/v1 --set global.openshiftUseNamespaceIDs=false
+assert_count "$IDENTITY_OUT" "runAsUser: 101" 2
+assert_count "$IDENTITY_OUT" "runAsGroup: 101" 2
+
+# Explicit values take precedence even when they match the old default.
+render_gateway --api-versions security.openshift.io/v1 \
+  --set podSecurityContext.runAsUser=101,securityContext.runAsGroup=1202
+assert_count "$IDENTITY_OUT" "runAsUser:" 1
+assert_count "$IDENTITY_OUT" "runAsGroup:" 1
+assert_exact_count "$IDENTITY_OUT" "        runAsUser: 101" 1
+assert_exact_count "$IDENTITY_OUT" "            runAsGroup: 1202" 1
+
+# Explicit null still removes just that field on standard Kubernetes.
+render_gateway --set podSecurityContext.runAsGroup=null,securityContext.runAsUser=1201
+assert_count "$IDENTITY_OUT" "runAsGroup:" 1
+assert_exact_count "$IDENTITY_OUT" "            runAsGroup: 101" 1
+assert_exact_count "$IDENTITY_OUT" "        runAsUser: 101" 1
+assert_exact_count "$IDENTITY_OUT" "            runAsUser: 1201" 1
+render_gateway --set podSecurityContext=null,securityContext=null
+assert_absent "$IDENTITY_OUT" "securityContext:"
+rm -f "$IDENTITY_OUT"
 
 # The image tag override from the values fixture reaches the rendered Pod spec.
 assert_contains "$OUT" "image: \"redislabs/iris-ui-gateway:0.0.0-test\""
@@ -148,8 +186,8 @@ assert_contains "$OUT" 'location ~ ^/api/context-gateway/(?<rest>.*)$ {'
 assert_contains "$OUT" 'set $upstream "http://context-gateway-controlplane.redis-ai.svc.cluster.local:9100";'
 assert_contains "$OUT" 'location = /api/context-gateway-dp/health/liveness {'
 assert_contains "$OUT" 'location ~ ^/api/context-gateway-dp/(?<rest>.*)$ {'
-# protectedResourceMetadata: the RFC 9728 metadata location, GET only, ahead of the route's own
-# regex location, since nginx takes the first regex location that matches.
+# The RFC 9728 metadata location must precede the general product regex because nginx uses
+# the first matching regex.
 CG_DP_METADATA_LOCATION='location ~ ^/api/context-gateway-dp/\.well-known/oauth-protected-resource/(?<rest>.*)$ {'
 assert_count "$OUT" "$CG_DP_METADATA_LOCATION" 1
 assert_count "$OUT" 'oauth-protected-resource' 2 # the location and its proxy_pass, on context-gateway-dp only
@@ -222,11 +260,12 @@ assert_absent "$OUT" "\"upstream\""
 assert_absent "$OUT" "\"host\": \"redis-agent-memory-controlplane-onprem.redis-agent-memory.svc.cluster.local\""
 assert_absent "$OUT" "\"basePath\""
 
-# Edge case: zero products (values.yaml's own default) still renders a
-# valid, empty runtime config and no /api/* blocks -- not an error.
+# With zero products the API fallback still exists, but there is no product upstream.
 assert_contains "$BARE_OUT" "config.json: |"
 assert_contains "$BARE_OUT" "[]"
-assert_absent "$BARE_OUT" "/api/"
+assert_contains "$BARE_OUT" 'location = /api {'
+assert_contains "$BARE_OUT" 'location /api/ {'
+assert_absent "$BARE_OUT" 'set $upstream'
 
 # Edge case: a duplicate products[].key must fail fast at render time --
 # without this guard, helm install succeeds but the resulting nginx.conf has
@@ -290,7 +329,7 @@ for base_path in /iris/data/v1beta1/lens/instances/test /iris/v1beta1/lens/insta
 done
 
 # Edge case: nginx's `listen` and the container's containerPort must stay
-# fixed at 8080 regardless of .Values.service.port -- nginx runs as uid 101
+# fixed at 8080 regardless of .Values.service.port -- nginx runs as non-root
 # with every capability dropped, so it can never bind a privileged port
 # (<1024) inside the container. The Service's own exposed port is the only
 # thing .Values.service.port should ever change (targetPort resolves to the
@@ -383,10 +422,17 @@ assert_count "$OUT" "kind: Pod" 0
 assert_count "$BARE_OUT" "kind: Pod" 0
 
 TESTS_OUT="$(mktemp)"
-helm template ui-tests-test "$CHART" --set image.tag=0.0.0-test --set tests.enabled=true >"$TESTS_OUT"
+helm template ui-tests-test "$CHART" --set image.tag=0.0.0-test --set tests.enabled=true --show-only templates/tests/health.yaml >"$TESTS_OUT"
 assert_contains "$TESTS_OUT" "kind: Pod"
 assert_contains "$TESTS_OUT" "helm.sh/hook: test"
 assert_contains "$TESTS_OUT" "curl --fail --silent --show-error http://ui-tests-test-redis-iris-ui:8080/healthz"
+assert_count "$TESTS_OUT" "runAsUser: 65532" 1
+assert_count "$TESTS_OUT" "runAsGroup: 65532" 1
+helm template ui-tests-test "$CHART" --set tests.enabled=true --api-versions security.openshift.io/v1 \
+  --show-only templates/tests/health.yaml >"$TESTS_OUT"
+assert_absent "$TESTS_OUT" "runAsUser:"
+assert_absent "$TESTS_OUT" "runAsGroup:"
+assert_count "$TESTS_OUT" "runAsNonRoot: true" 2
 rm -f "$TESTS_OUT"
 
 # --- Optional Ingress and public URL (MOD-19445) ---
@@ -520,9 +566,11 @@ assert_spa_security_headers() {
 
   [ "$(headers_in_location "$file" 'location = /config.json {')" = "$per_location" ] || fail "/config.json must carry exactly $per_location security headers"
   [ "$(headers_in_location "$file" 'location / {')" = "$per_location" ] || fail "the SPA location must carry exactly $per_location security headers"
-  # A header on a proxied location would double the backend's own, and one on a
-  # location that inherits nothing would silently drop the others.
-  [ "$(grep -c 'add_header' "$file")" = $((per_location * 2)) ] || fail "security headers must appear only on the SPA and /config.json locations"
+  # Only the missing-route response sets a cache policy.
+  local cache_header='add_header Cache-Control no-store always;'
+  assert_count "$file" "$cache_header" 1
+  [ "$(headers_in_location "$file" 'location @api_route_not_found {')" = 1 ] || fail "the missing-route response must set its cache policy locally"
+  [ "$(grep 'add_header' "$file" | grep -Fvc "$cache_header")" = $((per_location * 2)) ] || fail "security headers must appear only on the SPA and /config.json locations"
   [ "$(headers_in_location "$file" 'location ~ ^/api/memory/(?<rest>.*)$ {')" = 0 ] || fail "proxied API locations must not set security headers"
   [ "$(headers_in_location "$file" 'location = /healthz {')" = 0 ] || fail "/healthz must not set security headers"
 
@@ -554,6 +602,24 @@ assert_count "$OUT" "ui-auth" 0
 assert_count "$OUT" "kind: NetworkPolicy" 0
 assert_exact_count "$OUT" "kind: Deployment" 1
 assert_exact_count "$OUT" "kind: Secret" 0
+
+# UI auth inherits its identity from the pod. Keep explicit operator settings at either level.
+sso_render --show-only templates/ui-auth-deployment.yaml >"$SSO_OUT"
+assert_count "$SSO_OUT" "runAsUser: 65532" 1
+assert_count "$SSO_OUT" "runAsGroup: 65532" 1
+sso_render --api-versions security.openshift.io/v1 --show-only templates/ui-auth-deployment.yaml >"$SSO_OUT"
+assert_absent "$SSO_OUT" "runAsUser:"
+assert_absent "$SSO_OUT" "runAsGroup:"
+assert_contains "$SSO_OUT" "runAsNonRoot: true"
+assert_contains "$SSO_OUT" "readOnlyRootFilesystem: true"
+sso_render --api-versions security.openshift.io/v1 --show-only templates/ui-auth-deployment.yaml \
+  --set uiAuth.podSecurityContext.runAsGroup=65532,uiAuth.securityContext.runAsUser=1202 >"$SSO_OUT"
+assert_exact_count "$SSO_OUT" "        runAsGroup: 65532" 1
+assert_exact_count "$SSO_OUT" "            runAsUser: 1202" 1
+sso_render --api-versions security.openshift.io/v1 --show-only templates/ui-auth-deployment.yaml \
+  --set global.openshiftUseNamespaceIDs=false >"$SSO_OUT"
+assert_count "$SSO_OUT" "runAsUser: 65532" 1
+assert_count "$SSO_OUT" "runAsGroup: 65532" 1
 
 # SSO on: one extra Deployment, Service and ConfigMap, the generated session Secret, a NetworkPolicy.
 sso_render >"$SSO_OUT"
@@ -811,10 +877,8 @@ assert_count "$SSO_OUT" 'proxy_set_header Cookie "";' $((PRODUCT_ROUTES * 2 + ME
 assert_count "$SSO_OUT" 'proxy_set_header X-CSRF-Token "";' $((PRODUCT_ROUTES * 2 + METADATA_ROUTES))
 assert_absent "$SSO_OUT" "proxy_set_header X-API-Key"
 
-# SSO on: the Context Gateway data plane route stays session-checked like the control plane route,
-# so /iris/data/v1/context-gateway/gateways/<id>/mcp needs a session through the UI. Only its RFC 9728 metadata location
-# (protectedResourceMetadata) answers without one, for GET only, and with no credential or session
-# cookie passed on.
+# With SSO on, the Context Gateway MCP endpoint needs a session. Its RFC 9728 metadata location
+# forwards GET and HEAD without a session check, credential or session cookie.
 location_block() {
   # ENVIRON, not -v: awk -v would read the backslash in a regex location as an escape.
   LOCATION_START="$2" awk 'index($0, ENVIRON["LOCATION_START"]) { found = 1 } found { print } found && /^[[:space:]]*}$/ { exit }' "$1"

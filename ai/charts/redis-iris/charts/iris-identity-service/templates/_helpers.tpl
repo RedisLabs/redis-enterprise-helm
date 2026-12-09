@@ -553,3 +553,10 @@ data:
 checksum/policy-overlays: {{ toJson (dict "secrets" .Values.secrets) | sha256sum | quote }}
 checksum/config: {{ include "iris-identity-service.config" . | sha256sum | quote }}
 {{- end }}
+
+{{/* Resolve chart-default IDs while preserving operator-supplied security settings. */}}
+{{- define "iris-identity-service.podSecurityContext" -}}
+{{- $context := deepCopy (default (dict) .Values.podSecurityContext) -}}
+{{- include "redis-onprem.resolvePodIDs" (dict "root" . "contexts" (dict "pod" $context)) -}}
+{{- toJson $context -}}
+{{- end -}}

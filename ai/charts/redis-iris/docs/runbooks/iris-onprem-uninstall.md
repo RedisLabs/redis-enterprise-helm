@@ -2,8 +2,8 @@
 
 Use this procedure to remove a redis-iris install from its namespace. `helm uninstall` removes the
 release's workloads, Services, Ingresses, and configuration, but keeps two kinds of object on
-purpose: the credential Secrets the chart generated and the aggregates of the credential handover
-(Helm never deletes a credential, so an uninstall and reinstall keeps every product and agent key
+purpose: the credential Secrets the chart generated and, if the release ran the optional
+credential handover, its aggregate Secrets (Helm never deletes a credential, so an uninstall and reinstall keeps every product and agent key
 working) and the Pods and RBAC objects of the last `helm test`. Your own Secrets and your databases
 are never touched.
 
@@ -23,10 +23,12 @@ The examples use release `iris` in namespace `redis-ai`.
    kubectl -n redis-ai get pods,serviceaccounts,roles,rolebindings,configmaps -l app.kubernetes.io/instance=iris
    ```
 
-   Stop here to reinstall later with the same credentials: install with your values and the
-   handover overlay (`global.iris.secrets.generate: false`, redis-iris README "Hand over generated
+   Stop here to reinstall later with the same credentials: install with your values and
+   `global.iris.secrets.generate: false`, and keep that setting for later upgrades. With no
+   aggregate Secret named, the suite reads the kept per-product Secrets; a release that ran the
+   handover installs with its overlay instead (redis-iris README "Hand over generated
    credentials"). With `generate: true` the reinstall is refused, listing the kept Secrets: the
-   chart never accepts existing credentials by itself. Continue to remove everything.
+   chart never accepts existing credentials at an install by itself. Continue to remove everything.
 
 3. Delete it:
 

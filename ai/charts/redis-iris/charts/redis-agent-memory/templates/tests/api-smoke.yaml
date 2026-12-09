@@ -29,6 +29,14 @@ metadata:
 spec:
   restartPolicy: Never
   automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    {{- if not (and (.Capabilities.APIVersions.Has "security.openshift.io/v1") (dig "openshiftUseNamespaceIDs" true (default (dict) .Values.global))) }}
+    runAsUser: 65532
+    runAsGroup: 65532
+    {{- end }}
+    seccompProfile:
+      type: RuntimeDefault
   activeDeadlineSeconds: {{ .Values.tests.smoke.activeDeadlineSeconds }}
   {{- with include "redis-agent-memory.imagePullSecrets" . | fromJsonArray }}
   imagePullSecrets:
@@ -38,6 +46,11 @@ spec:
     - name: smoke
       image: "{{ .Values.tests.smoke.image.repository }}:{{ .Values.tests.smoke.image.tag }}"
       imagePullPolicy: {{ .Values.tests.smoke.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
       env:
         - name: RAM_BASE_URL
           value: "http://{{ include "redis-agent-memory.fullname" . }}:{{ .Values.service.port }}"

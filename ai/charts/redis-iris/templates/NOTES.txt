@@ -35,13 +35,19 @@ Credentials (Secret names only; values are never shown here):
 {{- if not (dig "tls" "caCertSecret" "" .Values.global) }}
     cluster-ca (key ca.crt), if the namespace had ConfigMap kube-root-ca.crt at install
 {{- end }}
-  Before the next helm upgrade, hand them over to external references and set
-  global.iris.secrets.generate=false: while they exist, generate=true refuses to run (README
-  "Hand over generated credentials", scripts/handover-credentials.sh).
-{{- else }}
-  Supplied by you:
+  helm upgrade keeps these per-product Secrets and creates only missing ones (a product you enable
+  later). A reinstall after helm uninstall, or a restore from a backup, that keeps them needs
+  global.iris.secrets.generate=false.
+{{- else if or $iris.secrets.dataplaneServiceCredentials.existingSecret $iris.secrets.controlplaneInternalTokens.existingSecret }}
+  Supplied by you, as aggregate Secrets:
     {{ $iris.secrets.dataplaneServiceCredentials.existingSecret }} (keys:{{ range $enabled }} {{ .id }}-dp{{ end }})
     {{ $iris.secrets.controlplaneInternalTokens.existingSecret }} (keys:{{ range $enabled }} {{ .id }}{{ end }})
+{{- else }}
+  Supplied by you, as per-product Secrets (the chart creates none; a product you enable later
+  needs its per-product Secrets first):
+{{- range $enabled }}
+    iris-{{ .id }}-dataplane-credential (key {{ .id }}-dp), iris-{{ .id }}-internal-token (key {{ .id }})
+{{- end }}
 {{- end }}
 {{- /* The chart creates cluster-ca only while global.tls.caCertSecret is unset (templates/credentials.yaml). */}}
 {{- with dig "tls" "caCertSecret" "" .Values.global }}

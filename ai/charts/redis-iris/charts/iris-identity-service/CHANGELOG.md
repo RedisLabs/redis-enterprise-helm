@@ -1,5 +1,11 @@
 # Identity Service chart changes
 
+## 1.1.2
+
+- Let OpenShift assign pod IDs under `restricted-v2`. Set
+  `global.openshiftUseNamespaceIDs: false` before upgrading an existing
+  `anyuid` release to retain its numeric defaults.
+
 ## 1.1.1
 
 - No component changes.

@@ -215,11 +215,8 @@ server {
 
     {{- if .protectedResourceMetadata }}
 
-    # RFC 9728 protected resource metadata, which a product serves without a credential (the
-    # Context Gateway data plane's sign-in metadata). With SSO on, this is the only path under
-    # /api/{{ .key }}/ without a session check, and only for GET. It comes before the location below
-    # because nginx takes the first regex location that matches, and it forwards only under the
-    # metadata prefix, so no other product path is reached without a session.
+    # Like the health probe, RFC 9728 metadata needs no session. nginx's GET rule also permits HEAD.
+    # Keep this location before the product regex so metadata requests reach it first.
     location ~ ^/api/{{ .key }}/\.well-known/oauth-protected-resource/(?<rest>.*)$ {
         limit_except GET { deny all; }
         set $upstream "{{ .upstream.scheme }}://{{ .upstream.host }}:{{ .upstream.port }}";
@@ -253,8 +250,27 @@ server {
     }
     {{- end }}
 
+    location = /api {
+        error_page 404 413 = @api_route_not_found;
+        return 404;
+    }
+    # A plain prefix lets more specific API locations handle their own requests.
+    location /api/ {
+        error_page 404 413 = @api_route_not_found;
+        return 404;
+    }
+
+    # nginx can reject Content-Length before the return directive in either fallback.
+    location @api_route_not_found {
+        types { }
+        default_type application/problem+json;
+        add_header Cache-Control no-store always;
+        return 404 '{"type":"/errors/api-route-not-found","title":"API Route Not Found","status":404,"detail":"No configured product route matches this path."}';
+    }
+
     # A bounded API upload failure must remain a problem document, not HTML.
     location @request_too_large {
+        types { }
         default_type application/problem+json;
         return 413 '{"type":"/errors/payload-too-large","title":"Payload Too Large","status":413,"detail":"The request exceeds this product gateway upload limit."}';
     }

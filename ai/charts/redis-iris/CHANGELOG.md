@@ -10,6 +10,82 @@ See [Releases and support](README.md#releases-and-support) for the support
 window, and [Values compatibility](README.md#values-compatibility) for what a
 minor release may change in your values.
 
+## 1.1.2
+
+### OpenShift security contexts
+
+Iris supports OpenShift with the `restricted-v2` SCC. The charts let OpenShift
+assign default user and group IDs when Helm detects `security.openshift.io/v1`.
+Use `--api-versions security.openshift.io/v1` when rendering offline. Standard
+Kubernetes keeps the existing numeric defaults. Helm now rejects invalid values
+for the ID fields that accept `auto` or a nonnegative integer.
+
+### Generated credentials stay out of the Helm release history
+
+With `global.iris.secrets.generate: true`, the chart no longer renders the generated credentials
+itself. A `pre-install,pre-upgrade` hook Job, `iris-credential-generator`, creates the missing
+Secrets in the cluster, with a Role that may only create Secrets. Helm's release records,
+`helm get hooks` and `helm template` hold the Secret names only, never a value. Names, keys,
+labels and the install and upgrade checks are unchanged; new Secrets get the type `Opaque`.
+`cluster-ca`, a copy of the cluster's public CA certificate, is still rendered as a hook Secret.
+
+- Every install, and every upgrade that creates a missing Secret, runs the Job on
+  the preflight's image, `preflight.image` (default `curlimages/curl:8.17.0`, now pinned by digest), so an air-gapped
+  install that mirrors it needs nothing new; `credentialGenerator.image` gives the Job another
+  image. An upgrade with `--reuse-values` from an earlier version, whose values lack this key,
+  uses the preflight's image too.
+- The Job reaches the Kubernetes API at the address Kubernetes injects into the Pod
+  (`KUBERNETES_SERVICE_HOST`, IPv4 or IPv6) and verifies its certificate. It never reads an API
+  answer: a failure is logged as the Secret name, the HTTP status and fixed guidance.
+- When a Secret appears under a generated name after the chart's check, the Job fails and Helm
+  reports a failed Job: `kubectl logs job/iris-credential-generator` names the Secret.
+- A failed Job, and its ServiceAccount, Role and RoleBinding on Helm 3.10 or when an admission
+  policy refuses the Job, stay after a failed install or upgrade: delete them as
+  [Where the values are stored](README.md#where-the-values-are-stored) shows.
+- Releases installed with an earlier version still hold the values in their older release records.
+  To remove them, rotate the generated credentials, then delete those records: see
+  [Removing old values from the release history](README.md#removing-old-values-from-the-release-history).
+
+### Upgrades keep the generated credentials
+
+With the default `global.iris.secrets.generate: true`, `helm upgrade` works again with the
+values you installed with: it keeps every existing credential per-product Secret, changes none,
+and creates only the expected ones that are missing, such as those of a product you enable
+(MOD-21760). Since 1.1.1 such an upgrade refused the release's own Secrets until you ran
+`scripts/handover-credentials.sh` and added its overlay; that handover is now optional, and
+needed by no upgrade, rollback or reinstall.
+
+- **First install unchanged.** An install with `generate: true` still fails while any generated
+  credential name exists, and so does an upgrade of a release that never installed successfully
+  (for example `helm upgrade --install` after a failed first install). The message now tells you
+  to set `global.iris.secrets.generate=false` to keep Secrets kept after `helm uninstall` or
+  restored from a backup.
+- **Releases that ran the handover.** Keep passing its overlay. An upgrade with `generate: true`
+  while the aggregate Secrets the script created exist fails and names them.
+- **`generate: false` without aggregate Secrets.** With `renderMode: helm` you may leave both
+  `global.iris.secrets.dataplaneServiceCredentials.existingSecret` and
+  `global.iris.secrets.controlplaneInternalTokens.existingSecret` empty: the chart then generates
+  nothing and every consumer reads the per-product Secrets (`iris-<id>-dataplane-credential`,
+  `iris-<id>-internal-token`), which the rendered preflight spec checks. Naming only one fails the
+  render; `renderMode: gitops` still needs both. A reinstall after `helm uninstall` and a
+  disaster-recovery restore of a release with generated credentials need only `generate: false`.
+- **Upgrade notes.** No values change is needed. Rolling back keeps the current credential values,
+  as before.
+
+### Upgrade and rollback notes
+
+**Upgrade on OpenShift.** If the release must keep using `anyuid`, set
+`global.openshiftUseNamespaceIDs: false` in your Helm values before upgrading.
+Ensure the workload and hook service accounts have access to an SCC that permits
+the fixed IDs, including the credential generator's service account when it runs.
+See [the OpenShift upgrade instructions](README.md#upgrading-an-openshift-release-that-uses-anyuid).
+
+**Rollback to 1.1.1 on OpenShift.** The 1.1.1 charts use fixed pod IDs.
+If you migrated to `restricted-v2` and removed access to an SCC that permits
+those IDs, have your OpenShift administrator restore access for the affected
+workload and hook service accounts before running `helm rollback`.
+See [the OpenShift rollback instructions](README.md#rolling-back-an-openshift-release-to-111).
+
 ## 1.1.1
 
 ### Agent Memory finds the suite license

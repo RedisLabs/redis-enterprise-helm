@@ -161,6 +161,29 @@ N=$(count_env_value "$OUT" "SMOKE_ASYNC_PROMOTION_RETRY_INTERVAL_SECONDS" "5")
   || fail "expected async promotion retry interval env to default 5, got $N"
 echo "OK: API smoke test renders only when explicitly enabled"
 
+echo "=== API smoke test security contexts on Kubernetes and OpenShift ==="
+SMOKE_ARGS=(--set tests.enabled=true --set tests.smoke.enabled=true --show-only templates/tests/api-smoke.yaml)
+assert_smoke_context() {
+  local line
+  for line in "    runAsNonRoot: true" "      type: RuntimeDefault" \
+    "        allowPrivilegeEscalation: false" "            - ALL"; do
+    grep -qxF -- "$line" <<<"$1" || fail "API smoke hook is missing [$line]"
+  done
+}
+OUT=$(render "${SMOKE_ARGS[@]}")
+assert_smoke_context "$OUT"
+grep -qxF "    runAsUser: 65532" <<<"$OUT" || fail "API smoke hook needs a numeric non-root user on Kubernetes"
+grep -qxF "    runAsGroup: 65532" <<<"$OUT" || fail "API smoke hook needs a numeric non-root group on Kubernetes"
+OUT=$(render "${SMOKE_ARGS[@]}" --api-versions security.openshift.io/v1)
+assert_smoke_context "$OUT"
+if grep -qE 'runAs(User|Group):' <<<"$OUT"; then
+  fail "API smoke hook must leave user and group IDs unset for OpenShift namespace defaults"
+fi
+OUT=$(render "${SMOKE_ARGS[@]}" --api-versions security.openshift.io/v1 --set global.openshiftUseNamespaceIDs=false)
+assert_smoke_context "$OUT"
+grep -qxF "    runAsUser: 65532" <<<"$OUT" || fail "API smoke hook needs a numeric user on OpenShift anyuid"
+grep -qxF "    runAsGroup: 65532" <<<"$OUT" || fail "API smoke hook needs a numeric group on OpenShift anyuid"
+
 echo "=== Case 7: async promotion settings render when explicitly enabled ==="
 OUT=$(render \
   --set tests.enabled=true \

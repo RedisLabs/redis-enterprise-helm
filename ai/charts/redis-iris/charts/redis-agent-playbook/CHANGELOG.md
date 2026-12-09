@@ -1,5 +1,16 @@
 # Agent Playbook chart changes
 
+## 1.1.2
+
+- The security-profile `helm test` Pod now meets Restricted Pod Security: it runs as non-root user
+  and group 65532 with the runtime-default seccomp profile, no privilege escalation and no
+  capabilities. On OpenShift it takes the namespace-assigned IDs, unless
+  `global.openshiftUseNamespaceIDs: false` keeps the numeric IDs for an `anyuid` release (MOD-21834).
+- Let OpenShift assign pod IDs under `restricted-v2`. Set
+  `global.openshiftUseNamespaceIDs: false` before upgrading an existing
+  `anyuid` release to retain its numeric defaults.
+- Keep the data plane and the worker ready during the 7-day license grace period, and log one warning an hour with the date it ends.
+
 ## 1.1.1
 
 - No component changes.

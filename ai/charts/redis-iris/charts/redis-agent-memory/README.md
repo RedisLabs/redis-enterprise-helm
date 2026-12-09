@@ -2342,6 +2342,10 @@ kubectl -n <namespace-name> logs deploy/redis-agent-memory | grep 'License valid
 kubectl -n <namespace-name> logs deploy/redis-agent-memory-worker | grep 'License validated successfully'
 ```
 
+A license past its expiry date logs `License expired; running in its grace period`
+instead, with `grace_period_ends_at`. Agent Memory keeps serving until then and
+stops within an hour after the grace period ends (the license check interval).
+
 For immutable Secrets, create a new Secret name instead, then update both
 `license.existingSecret` and `license.existingSecretChecksum` before running the
 same `helm upgrade`.

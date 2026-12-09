@@ -309,3 +309,10 @@ checksum/files: {{ include "gateway.references" . | sha256sum | quote }}
 {{- end }}
 {{- end -}}
 {{- end -}}
+
+{{/* Fixed pod security context; the shared library resolves its IDs per platform. */}}
+{{- define "gateway.podSecurityContext" -}}
+{{- $context := dict "runAsNonRoot" true "runAsUser" "auto" "runAsGroup" "auto" "fsGroup" "auto" -}}
+{{- include "redis-onprem.resolvePodIDs" (dict "root" . "contexts" (dict "pod" $context)) -}}
+{{- toYaml $context -}}
+{{- end -}}
