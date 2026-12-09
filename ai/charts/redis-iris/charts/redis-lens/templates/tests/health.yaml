@@ -1,4 +1,6 @@
 {{- if .Values.tests.enabled }}
+{{- $contexts := deepCopy (pick .Values "podSecurityContext" "securityContext") -}}
+{{- include "redis-onprem.resolvePodIDs" (dict "contexts" $contexts "root" .) -}}
 apiVersion: v1
 kind: Pod
 metadata:
@@ -11,12 +13,12 @@ spec:
   restartPolicy: Never
   automountServiceAccountToken: false
   securityContext:
-    {{- toYaml .Values.podSecurityContext | nindent 4 }}
+    {{- toYaml $contexts.podSecurityContext | nindent 4 }}
   containers:
     - name: health
       image: curlimages/curl:8.17.0
       securityContext:
-        {{- toYaml .Values.securityContext | nindent 8 }}
+        {{- toYaml $contexts.securityContext | nindent 8 }}
       command:
         - sh
         - -ec

@@ -48,11 +48,10 @@ The examples use release `iris` in namespace `redis-ai`.
    ```
 
    The ui-auth Deployment, Service, NetworkPolicy, and ConfigMap are removed, and
-   the gateway rolls with the Admin Token configuration. If the upgrade fails
-   listing existing generated credentials, the release still runs with
-   `global.iris.secrets.generate: true`: hand the credentials over first (redis-iris
-   README, "Hand over generated credentials"), then add `-f handover-values.yaml`
-   to this command and to step 5.
+   the gateway rolls with the Admin Token configuration. `--reuse-values` keeps
+   the credential settings of the release, including the handover overlay if the
+   release ran it. If the upgrade fails naming aggregate Secrets of the handover,
+   add `-f handover-values.yaml` to this command and to step 5.
 
 3. Read the admin tokens from the Secrets `NOTES.txt` prints (with generated
    credentials: `iris-memory-admin-token`, `iris-playbook-admin-token`,

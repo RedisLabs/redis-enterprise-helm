@@ -41,7 +41,7 @@
   "serviceAccountName" (include "iris-identity-service.fullname" .)
   "automountServiceAccountToken" false
   "imagePullSecrets" (include "iris-identity-service.imagePullSecrets" . | fromJsonArray)
-  "podSecurityContext" .Values.podSecurityContext
+  "podSecurityContext" (include "iris-identity-service.podSecurityContext" . | fromJson)
   "containerName" "identity-service"
   "argsTemplate" "iris-identity-service.args"
   "containerSecurityContext" .Values.securityContext

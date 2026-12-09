@@ -5,7 +5,8 @@ Cluster checks, from troubleshoot.sh's default collectors: Kubernetes >= 1.28 (f
 Memory's own 1.23 preflight, which the umbrella turns off), the TDD baseline sizing (warns: the
 figures await load tests), the metrics API (warns, as Memory's did), and, with ui.ingress.enabled,
 the IngressClass global.iris.ingress.className (fails). With global.iris.secrets.generate: false, a
-collector Pod mounts the two supplied aggregates with items limited to the enabled products' keys and
+collector Pod mounts the two supplied aggregates with items limited to the enabled products' keys (with
+no aggregate named, a projected volume of the enabled products' per-product Secrets instead) and
 prints whether each key is present, empty, or missing; it reads no value and prints none.
 Workload identity: a collector Pod in the release namespace reads the cluster's ServiceAccount issuer from in-cluster
 discovery with its own token (allowed by the default system:service-account-issuer-discovery binding),
@@ -14,6 +15,7 @@ with the CAs that plane trusts (system CAs plus its tls.caCertSecret). It create
 grant anonymous discovery needs is printed, never applied. Those checks render only when a plane fetches
 the JWKS: a Playbook-only install without extraction verifies no workload identity.
 */ -}}
+{{- $useNamespaceIDs := and (.Capabilities.APIVersions.Has "security.openshift.io/v1") (dig "openshiftUseNamespaceIDs" true .Values.global) }}
 {{- $wi := default (dict) .Values.global.iris.workloadIdentity }}
 {{- $issuer := default (printf "https://kubernetes.default.svc.%s" .Values.global.iris.clusterDomain) $wi.issuer }}
 {{- $jwks := default (printf "%s/openid/v1/jwks" $issuer) $wi.jwksURI }}
@@ -30,14 +32,21 @@ verifies its own worker; Agent Playbook verifies its worker only with extraction
 {{- $consumers = append $consumers (dict "name" "playbook" "label" "Agent Playbook" "secret" (default $globalCA (dig "tls" "caCertSecret" "" .Values.playbook)) "key" "") }}
 {{- end }}
 {{- /* The supplied credential keys (global.iris.secrets.generate: false): one item per enabled product
-in each aggregate, mounted optional so a missing Secret or key reads as missing. */}}
+in each aggregate, or with no aggregate named its per-product Secret, mounted optional so a missing
+Secret or key reads as missing. */}}
 {{- $secrets := .Values.global.iris.secrets }}
+{{- $perProduct := not (or $secrets.dataplaneServiceCredentials.existingSecret $secrets.controlplaneInternalTokens.existingSecret) }}
 {{- $keys := list }}
 {{- if not $secrets.generate }}
 {{- range $p := list (list "memory" "memory" "Agent Memory") (list "playbook" "playbook" "Agent Playbook") (list "lens" "lens" "Lens") (list "contextGateway" "context-gateway" "Context Gateway") (list "intent" "intent" "Intent Router") }}
 {{- if (index $.Values.global.iris.products (index $p 0)).enabled }}
-{{- $keys = append $keys (dict "volume" "dataplane" "key" (printf "%s-dp" (index $p 1)) "label" (index $p 2) "secret" $secrets.dataplaneServiceCredentials.existingSecret "path" "dataplaneServiceCredentials" "what" "data-plane service credential") }}
-{{- $keys = append $keys (dict "volume" "controlplane" "key" (index $p 1) "label" (index $p 2) "secret" $secrets.controlplaneInternalTokens.existingSecret "path" "controlplaneInternalTokens" "what" "control-plane internal token") }}
+{{- if $perProduct }}
+{{- $keys = append $keys (dict "volume" "dataplane" "key" (printf "%s-dp" (index $p 1)) "label" (index $p 2) "secret" (printf "iris-%s-dataplane-credential" (index $p 1)) "ref" "the per-product Secret; no aggregate Secret is named" "what" "data-plane service credential") }}
+{{- $keys = append $keys (dict "volume" "controlplane" "key" (index $p 1) "label" (index $p 2) "secret" (printf "iris-%s-internal-token" (index $p 1)) "ref" "the per-product Secret; no aggregate Secret is named" "what" "control-plane internal token") }}
+{{- else }}
+{{- $keys = append $keys (dict "volume" "dataplane" "key" (printf "%s-dp" (index $p 1)) "label" (index $p 2) "secret" $secrets.dataplaneServiceCredentials.existingSecret "ref" "global.iris.secrets.dataplaneServiceCredentials.existingSecret" "what" "data-plane service credential") }}
+{{- $keys = append $keys (dict "volume" "controlplane" "key" (index $p 1) "label" (index $p 2) "secret" $secrets.controlplaneInternalTokens.existingSecret "ref" "global.iris.secrets.controlplaneInternalTokens.existingSecret" "what" "control-plane internal token") }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -80,7 +89,9 @@ stringData:
               {{- end }}
               securityContext:
                 runAsNonRoot: true
+                {{- if not $useNamespaceIDs }}
                 runAsUser: 65534
+                {{- end }}
                 seccompProfile:
                   type: RuntimeDefault
               containers:
@@ -167,7 +178,9 @@ stringData:
               {{- end }}
               securityContext:
                 runAsNonRoot: true
+                {{- if not $useNamespaceIDs }}
                 runAsUser: 65534
+                {{- end }}
                 seccompProfile:
                   type: RuntimeDefault
               containers:
@@ -199,6 +212,20 @@ stringData:
               volumes:
                 {{- range $volume := list "dataplane" "controlplane" }}
                 - name: {{ $volume }}
+                  {{- if $perProduct }}
+                  projected:
+                    sources:
+                      {{- range $keys }}
+                      {{- if eq .volume $volume }}
+                      - secret:
+                          name: {{ .secret }}
+                          items:
+                            - key: {{ .key }}
+                              path: {{ .key }}
+                          optional: true
+                      {{- end }}
+                      {{- end }}
+                  {{- else }}
                   secret:
                     secretName: {{ ternary $secrets.dataplaneServiceCredentials.existingSecret $secrets.controlplaneInternalTokens.existingSecret (eq $volume "dataplane") }}
                     items:
@@ -209,6 +236,7 @@ stringData:
                       {{- end }}
                       {{- end }}
                     optional: true
+                  {{- end }}
                 {{- end }}
         {{- end }}
         {{- if not (or $consumers $keys) }} []{{ end }}
@@ -293,7 +321,7 @@ stringData:
             outcomes:
               - fail:
                   when: "false"
-                  message: "Secret {{ .secret }} (global.iris.secrets.{{ .path }}.existingSecret) has no non-empty key {{ .key }}, the {{ .label }} {{ .what }}. The collected key-{{ .key }}= line says whether it is empty or missing."
+                  message: "Secret {{ .secret }} ({{ .ref }}) has no non-empty key {{ .key }}, the {{ .label }} {{ .what }}. The collected key-{{ .key }}= line says whether it is empty or missing."
               - pass:
                   when: "true"
                   message: "Secret {{ .secret }} has a non-empty key {{ .key }}."

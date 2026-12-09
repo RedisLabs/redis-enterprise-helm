@@ -186,7 +186,12 @@ ponytail: a group name containing U+E000 or U+E001 itself could collide with "ı
 {{- if $controlplane }}
 {{- fail "global.iris.secrets.controlplaneInternalTokens.existingSecret: set only with global.iris.secrets.generate: false; with generate: true the umbrella generates iris-<product>-internal-token" }}
 {{- end }}
-{{- else }}
+{{- else if and (eq $iris.renderMode "helm") (ne (empty $dataplane) (empty $controlplane)) }}
+{{- fail (printf "global.iris.secrets: with generate: false name both aggregate Secrets (dataplaneServiceCredentials and controlplaneInternalTokens) or neither; with neither, each consumer reads its per-product Secrets iris-<product>-dataplane-credential and iris-<product>-internal-token. Only %s is set" (ternary "dataplaneServiceCredentials" "controlplaneInternalTokens" (not (empty $dataplane)))) }}
+{{- else if or $dataplane $controlplane (eq $iris.renderMode "gitops") }}
+{{- /* renderMode: gitops requires both: no administrator runs kubectl preflight there, so the render is
+the only early warning for a forgotten reference. In renderMode: helm neither named reads the per-product
+Secrets of the generated layout (MOD-21760): a reinstall or restore that keeps generated credentials. */}}
 {{- if not $dataplane }}
 {{- $dpKeys := list }}
 {{- range $ids }}{{- $dpKeys = append $dpKeys (printf "%s-dp" .) }}{{- end }}
@@ -200,7 +205,7 @@ ponytail: a group name containing U+E000 or U+E001 itself could collide with "ı
 {{- end }}
 {{- end }}
 {{- /* In both modes no product chart generates a credential of its own (MOD-20913): its lookup-or-generate
-would reuse any Secret already under its name, outside the bootstrap's conflict check. The umbrella turns
+would reuse any Secret already under its name, outside the first-install conflict check. The umbrella turns
 those generators off; an empty reference then fails in the product chart, which names the field, so only a
 generator switched back on, and the UI's session key (generated whenever its reference is empty), are
 checked here. Playbook's chart refuses its own under the umbrella. */}}

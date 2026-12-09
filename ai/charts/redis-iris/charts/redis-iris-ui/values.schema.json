@@ -1,12 +1,30 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
+  "definitions": {
+    "userOrGroupID": {
+      "anyOf": [{ "type": "integer", "minimum": 0 }, { "const": "auto" }, { "type": "null" }]
+    },
+    "securityContext": {
+      "type": "object",
+      "properties": {
+        "runAsUser": { "$ref": "#/definitions/userOrGroupID" },
+        "runAsGroup": { "$ref": "#/definitions/userOrGroupID" }
+      }
+    }
+  },
   "required": [
     "image",
     "serviceAccount",
     "service"
   ],
   "properties": {
+    "global": {
+      "type": "object",
+      "properties": {
+        "openshiftUseNamespaceIDs": { "type": "boolean" }
+      }
+    },
     "nameOverride": { "type": "string" },
     "fullnameOverride": { "type": "string" },
     "image": {
@@ -67,7 +85,7 @@
           "showInNavigation": { "type": "boolean" },
           "protectedResourceMetadata": {
             "type": "boolean",
-            "description": "Serve GET /api/<key>/.well-known/oauth-protected-resource/... (RFC 9728 metadata) without a session check, and pass no credential or session cookie to the product. Every other path of the route stays session-checked with sso.enabled. Set it on context-gateway-dp, whose sign-in metadata the console reads."
+            "description": "Serve GET and HEAD at /api/<key>/.well-known/oauth-protected-resource/... for RFC 9728 metadata. With SSO enabled, the gateway forwards these requests without a session check, credential or session cookie. The health path also skips the session check. Set this option on context-gateway-dp so the console can read its sign-in metadata."
           },
           "instanceId": {
             "type": "string",
@@ -226,8 +244,8 @@
         },
         "replicas": { "type": "integer", "minimum": 1 },
         "resources": { "type": "object" },
-        "podSecurityContext": { "type": "object" },
-        "securityContext": { "type": "object" },
+        "podSecurityContext": { "$ref": "#/definitions/securityContext" },
+        "securityContext": { "$ref": "#/definitions/securityContext" },
         "livenessProbe": { "type": "object" },
         "networkPolicy": {
           "type": "object",
@@ -250,8 +268,8 @@
         "enabled": { "type": "boolean" }
       }
     },
-    "podSecurityContext": { "type": "object" },
-    "securityContext": { "type": "object" },
+    "podSecurityContext": { "$ref": "#/definitions/securityContext" },
+    "securityContext": { "$ref": "#/definitions/securityContext" },
     "livenessProbe": { "type": "object" },
     "readinessProbe": { "type": "object" },
     "podAnnotations": { "type": "object" },

@@ -1,5 +1,7 @@
 {{- $suite := include "redis-agent-playbook.suite" . | fromJson -}}
 {{- if $suite.worker.enabled }}
+{{- $contexts := deepCopy (pick .Values "podSecurityContext" "securityContext") -}}
+{{- include "redis-onprem.resolvePodIDs" (dict "contexts" $contexts "root" .) -}}
 {{- $name := include "redis-agent-playbook.workerName" . }}
 apiVersion: apps/v1
 kind: Deployment
@@ -39,14 +41,14 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        {{- toYaml $contexts.podSecurityContext | nindent 8 }}
       containers:
         - name: worker
           image: "{{ .Values.dataplane.image.repository }}:{{ .Values.dataplane.image.tag }}"
           imagePullPolicy: {{ .Values.dataplane.image.pullPolicy }}
           args: ["--mode", "worker", "--config", "/etc/playbook/config/worker.yaml", "--config", "/etc/playbook/storage/storage.yaml", "--config", "/etc/playbook/worker/{{ $suite.worker.secretKey }}"]
           securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}
+            {{- toYaml $contexts.securityContext | nindent 12 }}
           env:
             {{- include "redis-agent-playbook.commonEnv" . | nindent 12 }}
           ports:

@@ -13,6 +13,13 @@
     "tests"
   ],
   "definitions": {
+    "securityContext": {
+      "type": "object",
+      "properties": {
+        "runAsUser": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "const": "auto" }] },
+        "runAsGroup": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "const": "auto" }] }
+      }
+    },
     "image": {
       "type": "object",
       "required": [
@@ -475,10 +482,13 @@
       },
       "additionalProperties": false
     },
+    "podSecurityContext": { "$ref": "#/definitions/securityContext" },
+    "securityContext": { "$ref": "#/definitions/securityContext" },
     "global": {
       "type": "object",
       "description": "Umbrella-chart fallbacks read when the local value is empty (security.profile, imagePullSecrets, tls.caCertSecret), and global.iris under redis-iris.",
       "properties": {
+        "openshiftUseNamespaceIDs": { "type": "boolean" },
         "security": {
           "type": "object",
           "properties": {

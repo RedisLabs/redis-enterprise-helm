@@ -35,9 +35,10 @@ helm pull redis-ai/redis-iris --version <version> --untar   # the examples/ valu
 3. Keep this chart version and your values files: a rollback, and the
    [Admin Token break-glass path](docs/runbooks/iris-onprem-admin-token-break-glass.md),
    need both (`NOTES.txt` prints the `helm pull` command).
-4. The install generated the suite credentials (`global.iris.secrets.generate: true`).
-   Before the next `helm upgrade`, which refuses existing generated credentials,
-   [hand them over](#hand-over-generated-credentials) and keep the overlay with your values files.
+4. The install generated the suite credentials (`global.iris.secrets.generate: true`) as
+   per-product Secrets. A later `helm upgrade` with the same values keeps them and creates
+   only missing ones; a reinstall after `helm uninstall` that keeps them needs
+   `generate: false` (see [Credential lifecycle](#credential-lifecycle)).
 
 ## Supported environment
 
@@ -45,10 +46,59 @@ helm pull redis-ai/redis-iris --version <version> --untar   # the examples/ valu
 | --- | --- |
 | Kubernetes | 1.28 or later (`kubeVersion: ">=1.28.0-0"` on every chart); the suite preflight checks it. |
 | Helm | Helm 3.10 or later, or Helm 4.3 or later, for install, upgrade, rollback, and `helm test`. Each release is tested on Helm 3.10.3, 3.22.1 (render checks), and 4.3.1. Release 1.0.x was qualified on Helm 3 only. |
-| Distributions | Certified: kind and EKS. Best effort: GKE, AKS, and other conformant distributions. Unsupported until 1.1: OpenShift. |
+| Distributions | Certified: kind, EKS, and OpenShift with the `restricted-v2` SCC. Best effort: GKE, AKS, and other conformant distributions. |
 | Architecture | linux/amd64 and linux/arm64 from 1.0.1: every image tag is one multi-platform index. 1.0.0 is linux/amd64 only. |
 | Ingress | Your controller, with TLS. Traefik v3 is the qualified controller; community ingress-nginx is not supported (see [`CHANGELOG.md`](CHANGELOG.md), "Moving from ingress-nginx to Traefik"). |
 | FIPS | Not in 1.0: `global.security.profile: fips` fails the install. FIPS arrives in 1.1. |
+
+When Helm detects the OpenShift security API, the charts omit their default numeric
+user and group IDs so the namespace's `restricted-v2` SCC can assign them. For
+offline rendering, pass `--api-versions security.openshift.io/v1` to `helm template`.
+Numeric overrides remain explicit. To use a platform default, remove the override
+or set the field to `auto` if the chart lists `auto` as its default.
+
+### Upgrading an OpenShift release that uses `anyuid`
+
+Before upgrading, check the `openshift.io/scc` annotation on the existing Iris
+pods. OpenShift can select `anyuid` ahead of `restricted-v2` when the release's
+service accounts have access to both. `anyuid` leaves omitted numeric IDs unset,
+which can prevent containers from starting or reading mounted Secrets.
+
+If the release must keep using `anyuid`, add this to your Helm values before the
+upgrade. Apply it to the whole release so the same defaults are used by the
+workloads, the preflight collectors, the credential generator Job, and the Helm
+tests. Each service account must have access to an SCC that accepts those IDs,
+including service accounts used only by hooks.
+
+```yaml
+global:
+  openshiftUseNamespaceIDs: false
+```
+
+To migrate to `restricted-v2`, export the release's user supplied values. The
+export includes overrides originally passed with `--set`, such as the flags
+that disable products.
+
+```sh
+helm get values <release> -n <namespace> -o yaml > iris-values.yaml
+```
+
+In the exported file, set `global.openshiftUseNamespaceIDs: true`, remove
+explicit IDs outside the namespace's allowed ranges, and keep the other
+overrides. Before upgrading, have your OpenShift administrator remove the
+release service accounts' access to `anyuid` and higher priority SCCs that omit
+numeric IDs. Run `helm upgrade` with `-f iris-values.yaml --reset-values` so Helm
+picks up the new chart defaults. `--reuse-values` can carry over fixed IDs from
+the previous chart. After the upgrade, check that the new pods are Ready and
+report `openshift.io/scc: restricted-v2`, then run `helm test`.
+
+### Rolling back an OpenShift release to 1.1.1
+
+The 1.1.1 charts use fixed pod IDs. If you migrated to `restricted-v2` and
+removed access to an SCC that permits those IDs, have your OpenShift administrator
+restore access for the affected workload and hook service accounts before
+running `helm rollback`. After rollback, verify the replacement pods are Ready
+and run `helm test`.
 
 ## Air-gapped installs
 
@@ -68,9 +118,15 @@ and every tag equals the product version:
 
 The suite also runs two public helper images: `python` (`3.13-alpine`) for
 `helm test` (`tests.suiteVerify.image.repository`), and `curlimages/curl` for
-the preflight (`preflight.image.repository`) and the Identity Service's
+the preflight (`preflight.image.repository`), the credential generator Job, which every install with
+`global.iris.secrets.generate: true` runs (it uses `preflight.image` unless you set
+`credentialGenerator.image`, so the preflight's mirror serves it too), and the Identity Service's
 `helm test` Pod (`identityService.tests.image`, a full image reference such as
-`<mirror>/curlimages/curl:8.17.0`). The other products' own test hooks are off
+`<mirror>/curlimages/curl:8.17.0`). The default `preflight.image.tag` carries
+the digest of the image's multi-platform index (`8.17.0@sha256:...`), because the
+generator Job creates every generated credential: a mirror made with
+`skopeo copy --all` keeps that digest; if yours changes it, set
+`preflight.image.tag` to your mirror's digest. The other products' own test hooks are off
 by default. Agent Memory's support package health checks run
 `replicated/troubleshoot` (`memory.supportPackage.healthCheckImage`), and its
 optional queue monitor runs `ghcr.io/jpedrosouza/asynqdash` from 1.0.1
@@ -131,9 +187,10 @@ points here. Every other value sits under its product's alias (see
 | `global.iris.inference.openai.*` | `apiKey` empty; `baseURL` `https://api.openai.com/v1`; `chatModel` `gpt-4o-mini`; `embeddingModel` `text-embedding-3-small`; `embeddingDimensions` `1536` | | [`suite-inputs.yaml`](examples/suite-inputs.yaml) | The model provider of every overlay: noop without `apiKey`, OpenAI with it |
 | `global.tls.caCertSecret` | `""` | | [`single-product.yaml`](examples/single-product.yaml) | CA trust for Redis, the IdP, and in-cluster TLS, in every product and ui-auth |
 | `global.iris.renderMode` | `helm` | `gitops` needs `secrets.generate: false` | [`full-suite-gitops.yaml`](examples/full-suite-gitops.yaml) | `helm` (install/upgrade) or `gitops` (offline render) |
-| `global.iris.secrets.generate` | `true` | `helm install` or `helm upgrade` (`lookup`); fails while a generated credential name exists | [`memory-only.yaml`](examples/memory-only.yaml) | Bootstrap the suite credentials; `false` after the [handover](#hand-over-generated-credentials) (see [Credentials](#credentials)) |
-| `global.iris.secrets.dataplaneServiceCredentials.existingSecret` | `""` | `generate: false`; keys `memory-dp`, `playbook-dp`, `lens-dp`, `context-gateway-dp`, `intent-dp` for the enabled products | [`byo-gitops.yaml`](examples/byo-gitops.yaml) | Supplied data-plane credentials |
-| `global.iris.secrets.controlplaneInternalTokens.existingSecret` | `""` | `generate: false`; keys `memory`, `playbook`, `lens`, `context-gateway`, `intent` for the enabled products | [`byo-gitops.yaml`](examples/byo-gitops.yaml) | Supplied control-plane internal tokens |
+| `global.openshiftUseNamespaceIDs` | `true` | Set `false` before upgrading a release that must retain `anyuid` | | Choose namespace-assigned IDs or retain the previous numeric defaults on OpenShift. |
+| `global.iris.secrets.generate` | `true` | `helm install` or `helm upgrade` (`lookup`); the first install fails while a generated credential name exists | [`memory-only.yaml`](examples/memory-only.yaml) | Generate the suite credentials at the first install; an upgrade creates only missing ones. `false`: supply them, through the two aggregate Secrets or the per-product Secrets (see [Credentials](#credentials)) |
+| `global.iris.secrets.dataplaneServiceCredentials.existingSecret` | `""` | `generate: false`; keys `memory-dp`, `playbook-dp`, `lens-dp`, `context-gateway-dp`, `intent-dp` for the enabled products; with `renderMode: helm` set both aggregate Secrets or neither (neither: the per-product Secrets) | [`byo-gitops.yaml`](examples/byo-gitops.yaml) | Supplied data-plane credentials, as an aggregate Secret |
+| `global.iris.secrets.controlplaneInternalTokens.existingSecret` | `""` | `generate: false`; keys `memory`, `playbook`, `lens`, `context-gateway`, `intent` for the enabled products; with `renderMode: helm` set both aggregate Secrets or neither | [`byo-gitops.yaml`](examples/byo-gitops.yaml) | Supplied control-plane internal tokens, as an aggregate Secret |
 | `tests.suiteVerify.databaseId` | `"1"` | A key of Memory's `databases` registry | | The database `helm test` creates its temporary store in |
 
 These values are the only input for what the products share. The product
@@ -238,10 +295,9 @@ Then:
    while its worker still runs, and retain or export any data you need. Revoke
    every agent key that names `lens-instance:<old-instance-id>` before the
    upgrade; otherwise those keys can still ingest into the old instance.
-3. Run `helm upgrade` with these values and the
-   [handover overlay](#hand-over-generated-credentials) (a bootstrapped release
-   refuses an upgrade with `generate: true`). All five products can stay
-   enabled.
+3. Run `helm upgrade` with these values (and, for a release that ran the
+   [handover](#hand-over-generated-credentials), its overlay). All five products
+   can stay enabled.
 4. Visit Lens as an IdP user of each tenant, or call
    `GET /iris/v1beta1/lens/instance` with that user's token, to create its new
    instance. Mint replacement Lens keys for the returned instance ID and
@@ -292,27 +348,78 @@ IdP.
 
 The suite has two credential modes, chosen by `global.iris.secrets.generate`:
 
-- **`generate: true` (the default) is a bootstrap.** The first `helm install`
-  creates fresh credentials as `pre-install,pre-upgrade` hook Secrets (named
-  below, with `helm.sh/resource-policy: keep`); the product charts' own
-  generators are off. Before any hook runs, the chart looks up the names it
-  would generate (only those: other Secrets in the namespace never matter). If
-  any exists, the install or upgrade fails, listing every one that does. It
-  never reuses, adopts, or overwrites an existing Secret, so the next
-  `helm upgrade` with `generate: true` fails while the Secrets it created
-  exist: [hand them over](#hand-over-generated-credentials) first.
-- **`generate: false` is the operational mode.** The chart generates nothing
-  and uses the Secrets your references name, without taking them into Helm's
-  ownership; it works with `helm install`/`helm upgrade` and with offline
+- **`generate: true` (the default): the chart generates the credentials.** The
+  first `helm install` creates fresh per-product Secrets (named below) in the
+  cluster: a `pre-install,pre-upgrade` hook Job, `iris-credential-generator`,
+  draws each value there and creates the Secret, so no value is ever part of
+  the release (see [Where the values are stored](#where-the-values-are-stored));
+  the product charts' own generators are off. Before the Job runs, the chart
+  looks up the names it would generate (at an install only those; an upgrade
+  also reads the release's Helm records and the Secrets labelled
+  `app.kubernetes.io/component=credentials`, which can only make it refuse, never
+  make it accept a Secret). At the first install, if any exists, the install
+  fails, listing every one that does: it never adopts or overwrites a Secret it
+  did not create. A later `helm upgrade` with the same values keeps the
+  existing per-product Secrets, changes none of them, and creates only the
+  expected ones that are missing (a product you enable, or a Secret a newer
+  chart adds). Two upgrades are refused like a first install: one of a release
+  that never installed successfully (a retry after a failed first install), and
+  one of a release that ran the optional
+  [handover](#hand-over-generated-credentials) without its overlay.
+- **`generate: false`: you supply the credentials.** The chart generates
+  nothing and uses the Secrets your references name, without taking them into
+  Helm's ownership: the two aggregate Secrets or, with `renderMode: helm` and
+  neither aggregate Secret named, the per-product Secrets below (as kept after
+  `helm uninstall` or restored from a backup). It works with
+  `helm install`/`helm upgrade` and, with the aggregate Secrets, with offline
   renders (see [Supplied credentials and GitOps](#supplied-credentials-and-gitops)).
 
-A Secret created under a generated name between that lookup and the hook fails
-the hook instead: the hooks never delete an existing Secret first
-(`helm.sh/hook-delete-policy: hook-failed`), Helm 3 gets `409 AlreadyExists`, and
-Helm 4, which applies hooks server-side, conflicts on the Secret's `type`
-(`iris.redis.io/credential-<random suffix>`, immutable, and unknown to anyone
-before the hook). The other Secret is left as it was; for the retry see
-"Failed first install and retry" in [Credential lifecycle](#credential-lifecycle).
+A Secret created under a generated name between that lookup and the Job fails
+the Job instead: the Job creates each Secret with `kubectl create` semantics (a
+POST), gets `409 AlreadyExists`, and stops. Helm reports only that the Job
+failed; its log names the Secret
+(`kubectl -n <namespace> logs job/iris-credential-generator`). The other Secret
+is left as it was; for the retry see "Failed first install and retry" in
+[Credential lifecycle](#credential-lifecycle).
+
+### Where the values are stored
+
+Each generated value exists only in its Secret. The Job's ServiceAccount, Role
+and RoleBinding are hooks too: the Role allows only `create` on Secrets (the Job
+cannot read, list, change or delete one), and Helm deletes the Job and all three
+once the install or upgrade hooks succeeded. A failed Job stays, so you can
+read its log. Its ServiceAccount, Role and RoleBinding can stay too, on a failed
+install and on a failed upgrade alike:
+
+- When the Job fails, Helm 3.22 and Helm 4 delete them; Helm 3.10 leaves them.
+- When an admission policy or webhook refuses the Job itself, there is no Job
+  and no log, and every Helm version leaves all three. Helm's error names the
+  refusal.
+
+A leftover Role still allows only `create`, but on any Secret name in the
+namespace (Kubernetes cannot limit `create` to names), to anything that runs as
+that ServiceAccount: remove it promptly. A retry the chart refuses renders no hook and removes none of
+them, and `helm uninstall` leaves hooks in place: once you have read the log (or
+Helm's error), delete them yourself with
+`kubectl -n <namespace> delete job,role,rolebinding,serviceaccount iris-credential-generator --ignore-not-found`.
+A later install or upgrade that runs the Job replaces them anyway. Helm's
+release records (`sh.helm.release.v1.<release>.v<N>`), `helm get hooks`,
+`helm get manifest` and `helm template` hold the Secret names and key names only.
+`cluster-ca` is still rendered by the chart as a hook Secret: it is a copy of the
+cluster's public CA certificate, no credential.
+
+The Job runs the image of the [suite preflight](#suite-preflight)
+(`preflight.image`, default `curlimages/curl:8.17.0` pinned by digest), or `credentialGenerator.image`
+where you set it, with `global.imagePullSecrets`,
+as a non-root user under the restricted Pod Security Standard. Every
+`helm install`, and every `helm upgrade` that creates a missing Secret, needs
+it: if the image cannot be pulled or the Pod is not admitted (a quota, an
+admission policy), the hook times out or fails. Check
+`kubectl -n <namespace> describe job iris-credential-generator` and the Pod's events.
+
+Releases installed with an earlier chart (1.0.x, or 1.1.x before this change)
+still hold the generated values in the release records of the revisions that
+created them. See [Removing old values from the release history](#removing-old-values-from-the-release-history).
 
 | Secret | Key | Consumers (each mounts only its key) |
 | --- | --- | --- |
@@ -327,7 +434,7 @@ before the hook). The other Secret is left as it was; for the retry see
 | `iris-intent-dataplane-credential`, `iris-intent-internal-token`, `iris-intent-admin-token` | `intent-dp`, `intent`, `token` | Intent Router data plane, control plane, and Identity Service, as for Memory |
 | `iris-identity-service-control-token` | `token` | Identity Service (Control API) |
 | `iris-ui-session-key` | `key` | UI auth (only with `ui.sso.enabled`) |
-| `gateway-keyring` | `k1` (one per `contextGateway.credentialStorage.redis.keyFiles` file) | Context Gateway (Upstream credential encryption), with `credentialStorage.provider: redis` and the default `keyring.existingSecret: gateway-keyring`; a base64 32-byte key, never regenerated. Keys are written only when the Secret is created: to add one (for rotation), add it to the Secret first (`kubectl -n <namespace> patch secret gateway-keyring --type merge -p "{\"stringData\":{\"k2\":\"$(openssl rand -base64 32)\"}}"`), then the `keyFiles` entry, then `activeKeyId` |
+| `gateway-keyring` | `k1` (one per `contextGateway.credentialStorage.redis.keyFiles` file) | Context Gateway (Upstream credential encryption), with `credentialStorage.provider: redis` and the default `keyring.existingSecret: gateway-keyring`; a base64 32-byte key. An existing keyring is never changed; if it is deleted, the next upgrade creates a new key and the stored Upstream credentials can no longer be read, so restore the old key from a backup instead (or enter the Upstream credentials again). Keys are written only when the Secret is created: to add one (for rotation), follow [Replacing an exposed gateway keyring key](#replacing-an-exposed-gateway-keyring-key), which uses a new key ID each time and a command that refuses an ID the Secret already holds: the key first, then the `keyFiles` entry in an upgrade, and only after both planes rolled out, `activeKeyId` in a second upgrade |
 | `cluster-ca` | `ca.crt` | Copied from the namespace's ConfigMap `kube-root-ca.crt` while `global.tls.caCertSecret` is unset (the Memory worker verifies the cluster's ServiceAccount issuer with it) |
 
 `cluster-ca` renders only when the namespace and its `kube-root-ca.crt` ConfigMap exist at
@@ -346,29 +453,34 @@ your own Secret and the chart neither generates nor checks that name. The
 same holds for `gateway-keyring` (while `keyring.existingSecret` names it) and
 `cluster-ca` (while `global.tls.caCertSecret` is unset and `kube-root-ca.crt`
 exists): to keep a `cluster-ca` you created, set
-`global.tls.caCertSecret: cluster-ca`. Never pre-create a generated name for
-`generate: true`; it is refused.
+`global.tls.caCertSecret: cluster-ca`. Never pre-create a generated name for a
+first install with `generate: true`; it is refused.
 
 Helm never rotates, restores, or deletes these credentials, generated or
 supplied: they are not in the release manifest, so `helm upgrade` and
-`helm rollback` keep the current values and `helm uninstall` leaves them.
+`helm rollback` keep the current values and `helm uninstall` leaves them. Their
+values are in no release record either, since the generator Job creates them
+(see [Where the values are stored](#where-the-values-are-stored)).
 Delete them yourself to start from scratch:
 `kubectl delete secret -l app.kubernetes.io/component=credentials,app.kubernetes.io/name=redis-iris`.
 
-**Security boundary.** No Secret is adopted automatically any more, but an
-`existingSecret` reference only selects a Secret: it does not prove who created
-it, and neither do Helm's labels or annotations, which anyone who can create a
-Secret can copy. Provision external credentials only in a namespace where the
+**Security boundary.** The first install adopts no Secret. An upgrade with
+`generate: true` cannot tell a Secret created under a generated name it has not
+created yet (a product enabled later) from its own, and uses it; `generate: false`
+uses the Secrets it finds too. An `existingSecret` reference only selects a
+Secret: it does not prove who created it, and neither do Helm's labels or
+annotations, which anyone who can create a Secret can copy. Provision external credentials only in a namespace where the
 principals that can create or change Secrets are trusted, or protect those names
-with an admission policy. The generation check covers only the credential names
-above: other Secrets, such as Helm's release records and `iris-preflight`, still
-exist or render as before.
+with an admission policy. The generation check creates or refuses only the
+credential names above: other Secrets, such as Helm's release records and
+`iris-preflight`, still exist or render as before; an upgrade only reads the
+release records and the labelled Secrets to decide whether to refuse.
 
 ### Hand over generated credentials
 
-After a bootstrap, and before the first upgrade from 1.0.x (whose
-`generate: true` installs created the same Secrets), move to `generate: false`
-without changing any value. The generated data-plane credentials and internal
+Optional, and needed by no upgrade: move a release with generated credentials to
+the two aggregate Secrets (`generate: false`) without changing any value, for
+example before rendering it with GitOps (`renderMode: gitops`, which needs them). The generated data-plane credentials and internal
 tokens are one Secret per product; `generate: false` reads them from two
 aggregates with one key per enabled product. The admin tokens, the Control token,
 the session key, `gateway-keyring` and `cluster-ca` stay where they are, and so do their references: your values
@@ -422,26 +534,33 @@ global:
         existingSecret: iris-internal-tokens
 ```
 
-Keep the overlay with your values files: every later upgrade uses it.
+Keep the overlay with your values files: every later upgrade uses it. An upgrade
+without it, with `generate: true`, fails while the aggregate Secrets the script
+created exist (it finds them by the labels the script sets) and names them: pass
+the overlay, or, if the handover was never completed, delete them. Aggregate
+Secrets you created by hand carry no such label: without the overlay that upgrade
+succeeds and the Pods read the per-product Secrets again, which may hold a value
+you revoked in an aggregate Secret.
 
 ### Credential lifecycle
 
 | Case | What happens and what to do |
 | --- | --- |
-| Fresh bootstrap | `generate: true`, no generated name exists: the install creates them. Hand over before the next upgrade |
+| Fresh install with generated credentials | `generate: true`, no generated name exists: the install creates them |
 | Fresh install with external credentials | Create the two aggregates and the single-value Secrets first, set `generate: false` and the references (see [Supplied credentials and GitOps](#supplied-credentials-and-gitops)) |
-| First upgrade after a bootstrap | With `generate: true` it fails, listing every generated name. [Hand over](#hand-over-generated-credentials), then upgrade with the overlay |
-| Upgrade from 1.0.x | Same as the first upgrade after a bootstrap: 1.0.x created the same Secrets |
-| Upgrade in external mode | Upgrade with your values and the overlay; Helm changes no credential |
-| Enabling another product | In external mode, before the upgrade that enables it: add its `<id>-dp` and `<id>` keys to the two aggregates (new random values, 48 characters like the generated ones, with `kubectl patch --patch-file` so no value reaches a command line), and create its admin token Secret (or point its reference at one). Its Pods fail to start without them, and `generate: true` would refuse the running suite's Secrets |
-| Rotation | Change the value in place (aggregate key or single-value Secret); see [Rotating a credential](#rotating-a-credential) for the consumers that need a restart |
-| Failed first install and retry | A first install that fails leaves the Secrets its hooks created: some of them when a hook failed (for example, a Secret created under a generated name meanwhile), all of them when the install failed afterwards (a `--wait` timeout, a Pod that is not ready). The retry with `generate: true` refuses them all. Check with `helm history iris -n redis-ai`: while it lists the release with no `deployed` revision, nothing outside the failed attempt uses these values. Then `helm uninstall iris -n redis-ai` (it stops the attempt's Pods and leaves the Secrets), run the `kubectl -n redis-ai delete secret …` command the error prints (it names exactly the listed Secrets, a competitor's included), and install again. Once the release has a `deployed` revision, the Secrets are in use: never delete them, [hand them over](#hand-over-generated-credentials) instead. `helm install --atomic` removes the failed release itself, so `helm history` finds nothing: delete the listed Secrets only if you know they come from that attempt, otherwise start in a new namespace |
+| Upgrade with generated credentials | `helm upgrade` with the values used at install keeps every per-product Secret, changes none, and creates only expected ones that are missing; nothing else to do |
+| Upgrade from 1.0.x or 1.1.x | The same: the upgrade keeps the existing Secrets and creates the missing ones (from 1.0.x, `cluster-ca`). A release that ran the handover upgrades with its overlay |
+| Upgrade with supplied credentials | Upgrade with your values (and the handover overlay, if the release ran it); Helm changes no credential |
+| Enabling another product | With `generate: true`, the upgrade that enables it creates its three per-product Secrets. With `generate: false`, before that upgrade: with the two aggregate Secrets, add its `<id>-dp` and `<id>` keys to them (new random values, 48 characters like the generated ones, with `kubectl patch --patch-file` so no value reaches a command line) and create its per-product Secret `iris-<id>-admin-token` (or point its reference at one); with no aggregate Secret named, create its three per-product Secrets `iris-<id>-dataplane-credential` (key `<id>-dp`), `iris-<id>-internal-token` (key `<id>`) and `iris-<id>-admin-token` (key `token`), and for Context Gateway `gateway-keyring`. Its Pods fail to start without them |
+| Rotation | Change the value in place (the per-product Secret, or the key in an aggregate Secret); see [Rotating a credential](#rotating-a-credential) for the consumers that need a restart |
+| Failed first install and retry | A first install that fails leaves the Secrets the generator Job created: some of them when the Job failed (for example, a Secret created under a generated name meanwhile: its log names it), all of them when the install failed afterwards (a `--wait` timeout, a Pod that is not ready). The retry with `generate: true`, as `helm install` or as `helm upgrade --install`, refuses them all (`helm upgrade --install` only while Helm keeps its release records in Secrets, the default). Check with `helm history iris -n redis-ai`: while it lists the release with no `deployed` revision, only the failed attempt has used these values. If its Pods came up after all (a `--wait` timeout) and the suite is in use, do not delete them: upgrade with `global.iris.secrets.generate=false`, which uses them as they are. Otherwise read the failed Job's log first (`kubectl -n redis-ai logs job/iris-credential-generator`): it lists each Secret the attempt created and the request that failed. A Secret that failed with `HTTP 409` was not created by the attempt: someone created it after the chart's check. Find out who and why before you delete it, because it may be another tool's or an attempt to plant a credential the suite would trust. Fix the cause of any other failure (a `403` from an admission policy, a connection error from a network policy, an image that cannot be pulled) before you retry. If Helm's error says the Job itself was refused (an admission policy or webhook), there is no Job and no log, and the attempt created no credential, only `cluster-ca` (a copy of the cluster's public CA certificate), which the retry lists with the others: fix the policy, then delete the Job's leftover permissions as below. Then `helm uninstall iris -n redis-ai` (it stops the attempt's Pods and leaves the Secrets), run the `kubectl -n redis-ai delete secret …` command the error prints (it names exactly the listed Secrets, the `409` one included, so leave that one out until you have checked it), delete the failed Job and any of its permissions left (`kubectl -n redis-ai delete job,role,rolebinding,serviceaccount iris-credential-generator --ignore-not-found`), and install again. Once the release has a `deployed` revision, the Secrets are in use: never delete them; an upgrade keeps them. `helm install --atomic` removes the failed release itself, so `helm history` finds nothing: delete the listed Secrets only if you know they come from that attempt, otherwise start in a new namespace |
+| Failed upgrade (generator Job) | An upgrade whose generator Job fails, or whose Job an admission policy or webhook refuses, fails before any workload changes: the previous revision keeps running with its credentials. A failed Job's log (`kubectl -n redis-ai logs job/iris-credential-generator`) lists each Secret it created, which the next upgrade keeps and uses, and the request that failed; a refused Job has no log, Helm's error names the refusal, and it created no credential. A Secret that failed with `HTTP 409` was created by someone else after the chart's check, and the next upgrade would leave it alone and use it as the release's own: find out who created it and why, and delete it unless it is legitimate, before you upgrade again. Fix the cause of any other failure, delete the failed Job and any of its permissions left (`kubectl -n redis-ai delete job,role,rolebinding,serviceaccount iris-credential-generator --ignore-not-found`), and upgrade again |
 | Rollback, and the next upgrade | `helm rollback` keeps the current credential values. A revision from before the handover reads the per-product Secrets again (and an older chart does not apply these checks): keep those Secrets with their values, or do not roll back past the handover. Upgrade again with the overlay |
-| Uninstall, then reinstall with the same credentials | `helm uninstall` leaves every credential Secret and aggregate. Reinstall with the overlay (`generate: false`); with `generate: true` the reinstall is refused |
-| Backup restore and disaster recovery | Restore the Secrets, then install with the overlay ([disaster recovery](docs/runbooks/iris-onprem-disaster-recovery.md)) |
-| Migration from existing generated credentials | The handover; the values never change |
-| Switching `generate` back to `true` | Refused while any expected generated name exists, including the admin tokens and Control token your references name. Stay on `generate: false` |
-| Offline GitOps rendering | `renderMode: gitops` with `generate: false`: no lookup, no hook, identical renders |
+| Uninstall, then reinstall with the same credentials | `helm uninstall` leaves every credential Secret. The reinstall is a new install, so `generate: true` refuses them: set `global.iris.secrets.generate: false` with no aggregate Secret named, and keep it in your values for later upgrades. A release that ran the handover reinstalls with its overlay |
+| Backup restore and disaster recovery | Restore the Secrets, then install with `generate: false` (or the handover overlay) ([disaster recovery](docs/runbooks/iris-onprem-disaster-recovery.md)) |
+| Moving to the two aggregate Secrets | The optional [handover](#hand-over-generated-credentials); the values never change |
+| Switching `generate` back to `true` | From `generate: false` with no aggregate Secret named: the upgrade keeps the per-product Secrets and creates the missing ones. After the handover: refused while the aggregate Secrets the script created exist; stay on the overlay, or delete them, once the per-product Secrets hold the current values |
+| Offline GitOps rendering | `renderMode: gitops` with `generate: false`: no lookup, no hook, identical renders. A default `helm template` render prints no credential either, only the generator Job with every name, since it can look nothing up |
 
 ### Supplied credentials and GitOps
 
@@ -455,6 +574,12 @@ two aggregates through `global.iris.secrets.dataplaneServiceCredentials` and
 key per enabled product (`<product>-dp`; `<product>`); the products and the
 Identity Service derive their references from them and mount only their own
 key. A missing key is not caught offline: that product's Pod fails to start.
+With `renderMode: helm` you can instead leave both aggregate references empty:
+every consumer then reads the per-product Secrets of the
+[generated layout](#credentials), which you create or keep (a reinstall or a
+restore of a release that had generated credentials). Name both aggregate
+Secrets or neither: one alone fails the render. `renderMode: gitops` always needs
+both, because the render is its only early warning.
 Name the admin token, Control token, and session key Secrets through their
 product references. [`examples/byo-gitops.yaml`](examples/byo-gitops.yaml) adds
 supplied credentials to the product examples;
@@ -476,8 +601,8 @@ its fixed port (`identityService.service.port` 9200, `memory.service.port` 9000,
 Lens route queries that instance), a product `tls.caCertSecret` differs from a set
 `global.tls.caCertSecret`, `global.security.profile` is `fips`
 (planned for 1.1), `renderMode: gitops` is combined with generated credentials,
-a supplied aggregate is set with `generate: true` or missing (or shared) with
-`generate: false`, SSO is on with `generate: false` and no
+a supplied aggregate is set with `generate: true`, only one is set or both name the
+same Secret with `generate: false`, or one is missing with `renderMode: gitops`, SSO is on with `generate: false` and no
 `ui.sso.session.existingSecret`, or `global.iris.auth.oidc.tenantIdClaim` has a
 value with no `global.iris.auth.oidc.issuer`. The library refuses
 `global.iris.tenantId` together with `tenantIdClaim`. Product charts render first, so their own
@@ -506,7 +631,7 @@ Secret value, prints none, and creates no RBAC.
 | Baseline sizing: 3 worker nodes, 12 vCPU and 24 GiB allocatable on them in total | Warns below each (provisional figures, pending load tests). Nodes with the `node-role.kubernetes.io/control-plane` label are left out; cordoned or otherwise tainted nodes still count |
 | Metrics API (`metrics.k8s.io/v1beta1`) | Warns when it is missing: the HPAs cannot scale |
 | Ingress class, with `ui.ingress.enabled` and `global.iris.ingress.className` set | Fails when no IngressClass of that name exists |
-| Credential keys, with `global.iris.secrets.generate: false` | Fails for each enabled product whose key (`<product>-dp`, `<product>`) is missing or empty in the supplied aggregate. A collector Pod mounts only those keys and prints `key-<key>=present`, `empty`, or `missing` |
+| Credential keys, with `global.iris.secrets.generate: false` | Fails for each enabled product whose key (`<product>-dp`, `<product>`) is missing or empty in the supplied aggregate Secret or, with no aggregate Secret named, in its per-product Secret. A collector Pod mounts only those keys and prints `key-<key>=present`, `empty`, or `missing` |
 | Workload identity, when a plane fetches the JWKS | Below |
 
 ### Workload identity preflight
@@ -538,7 +663,11 @@ helm template iris redis-ai/redis-iris -n <namespace> -f values.yaml --show-only
   | yq '.stringData["preflight.yaml"]' | kubectl preflight -
 ```
 
-or after installing: `kubectl preflight secret/<namespace>/iris-preflight`.
+On OpenShift, add `--api-versions security.openshift.io/v1` to the
+`helm template` command. When namespace IDs are enabled, this lets OpenShift
+assign the UID for each preflight collector.
+
+After installing, run `kubectl preflight secret/<namespace>/iris-preflight`.
 
 ## Product selection
 
@@ -575,8 +704,9 @@ Redis); register customer databases in both with the same ids (`intent/helm` REA
 a `ui.products` entry with `showInNavigation: false` hides the console.
 
 Switching a product off keeps its credentials (Helm never deletes them), so
-switching it back on uses them again. Enabling a product that was never on needs
-its credentials first ("Enabling another product" in
+switching it back on uses them again. With `generate: true` the upgrade that
+enables a product that was never on creates its credentials; with
+`generate: false` it needs them first ("Enabling another product" in
 [Credential lifecycle](#credential-lifecycle)). With no product enabled the render fails.
 
 ### Removing a product for good
@@ -585,11 +715,20 @@ Switching a product off keeps its credentials and its data, so switching it on a
 it stopped. To remove it for good (a new install of it starts empty, with new credentials):
 
 1. Set `global.iris.products.<product>.enabled: false` and upgrade.
-2. Delete its credentials: its `<id>-dp` and `<id>` keys from the two aggregates
-   (`kubectl -n <namespace> edit secret <aggregate>`), and its Secrets
-   `kubectl -n <namespace> delete secret iris-<id>-admin-token iris-<id>-dataplane-credential iris-<id>-internal-token --ignore-not-found`,
-   where `<id>` is `memory`, `playbook`, `lens`, `context-gateway`, or `intent`. Adding it again
-   needs new credentials first, as for any product enabled later.
+2. Delete its credentials, where `<id>` is `memory`, `playbook`, `lens`, `context-gateway`, or `intent`:
+
+   - With generated credentials (`generate: true`): delete its three per-product Secrets,
+     `iris-<id>-admin-token`, `iris-<id>-dataplane-credential` and `iris-<id>-internal-token`
+     (`kubectl -n <namespace> delete secret iris-<id>-admin-token iris-<id>-dataplane-credential iris-<id>-internal-token --ignore-not-found`).
+     The upgrade that enables the product again creates new per-product Secrets, so adding it again
+     needs nothing.
+   - With `generate: false` and no aggregate Secret named: delete the same three per-product
+     Secrets. Adding the product again needs new per-product Secrets created first.
+   - With `generate: false` and the two aggregate Secrets: delete its `<id>-dp` key from the
+     aggregate Secret `iris-dataplane-credentials`, its `<id>` key from the aggregate Secret
+     `iris-internal-tokens` (`kubectl -n <namespace> edit secret <aggregate>`), and its per-product
+     Secret `iris-<id>-admin-token`. Adding the product again needs new keys in both aggregate
+     Secrets and a new per-product Secret `iris-<id>-admin-token` first.
 3. Delete its data by key pattern, on every Redis its Secrets name. A database can hold other
    products' data too (the KinD fixture shares one Redis between the Identity Service, Memory's
    metadata, store and job queue, the Playbook worker's queue, and the other products' metadata), so
@@ -834,11 +973,10 @@ helm upgrade iris redis-ai/redis-iris --version <version> --namespace redis-ai -
 helm test iris --namespace redis-ai --logs
 ```
 
-Your values files include the overlay from the
-[handover](#hand-over-generated-credentials). An upgrade with
-`generate: true` fails while the generated credentials exist, listing them: that
-is the first upgrade after a bootstrap, and the first upgrade from 1.0.x, whose
-installs generated the same Secrets. Hand over first; the values do not change.
+With `generate: true` the upgrade keeps the existing credentials, those of 1.0.x
+and 1.1.x included, and creates only the missing ones. If the release ran the
+[handover](#hand-over-generated-credentials), your values files include its
+overlay.
 
 Within a minor any patch upgrades to any other. Across minors, first move to
 the latest patch of your minor, then upgrade to the next minor (see
@@ -848,8 +986,11 @@ them.
 
 ### Rotating a credential
 
-Change the value in place: the product's key in an aggregate, or a single-value
-Secret (`kubectl patch --patch-file`, so the value never reaches a command line).
+Change the value in place: in its per-product Secret (generated credentials, or
+`generate: false` with no aggregate Secret named), or the product's key in an
+aggregate Secret; an admin token, the Control token and the session key are
+always single-value Secrets (`kubectl patch --patch-file`, so the value never
+reaches a command line).
 Helm never rotates a credential, and an upgrade or a rollback keeps the rotated
 value. Every product and the Identity Service re-read the mounted file on each
 request, so the old value stops working once the kubelet syncs the volume (about
@@ -858,10 +999,145 @@ at startup, so scale `deployment/iris-ui-auth` to 0, then back to its replica
 count, which signs everyone out (do not roll it: old and new replicas delete each
 other's sessions). A data-plane credential or internal token is read by
 two components (the product and the Identity Service): both pick it up from the
-same key. Generated Secrets have the type `iris.redis.io/credential-<suffix>`,
-which Kubernetes keeps immutable: rotate them with `kubectl patch`; a tool that
-writes an `Opaque` Secret over one (`kubectl apply` or `replace`, an External
-Secrets or Sealed Secrets takeover) fails until you delete and recreate it.
+same key. Generated Secrets created by an earlier chart have the type
+`iris.redis.io/credential-<suffix>`, which Kubernetes keeps immutable: rotate
+them with `kubectl patch`; a tool that writes an `Opaque` Secret over one
+(`kubectl apply` or `replace`, an External Secrets or Sealed Secrets takeover)
+fails until you delete and recreate it. The generator Job creates `Opaque`
+Secrets. A rotated value is never copied into the release history: the chart
+renders no generated value.
+
+### Removing old values from the release history
+
+A release installed with an earlier chart (1.0.x, or 1.1.x before the generator
+Job) keeps each generated value in the Helm release record of the revision that
+created it: revision 1, and any upgrade that enabled a product or created a
+missing Secret. Upgrading does not remove them, and Helm prunes a record only
+once the release has more than `--history-max` revisions (10 by default). To
+remove them:
+
+1. Upgrade to this version (the generator Job adds no new value to the history).
+   Finish any rollback first: `helm rollback` to a revision from an earlier chart
+   copies that revision's hooks, values included, into the new revision it
+   creates (with or without `--no-hooks`), so run the scan below after the last
+   rollback and the final successful upgrade, and again after any later rollback.
+2. [Rotate](#rotating-a-credential) the generated tokens and session key. If the
+   release ran the [handover](#hand-over-generated-credentials) and you kept the
+   per-product Secrets for a rollback past it, rotate those copies to the same new
+   values as the aggregate Secrets, or delete them: a rollback past the handover
+   mounts them again, and they still hold the values in the old records.
+   If an old revision also contains a `gateway-keyring` key, treat that key as
+   exposed, together with every Upstream credential encrypted with it, and follow
+   [Replacing an exposed gateway keyring key](#replacing-an-exposed-gateway-keyring-key).
+3. List the revisions whose hooks hold a generated value (`cluster-ca` holds only
+   a public certificate). This procedure covers Helm's default storage, release
+   records in Secrets (`HELM_DRIVER` unset or `secret`), and `HELM_DRIVER=configmap`:
+   set `storage=configmaps` below for the latter. It does not cover
+   `HELM_DRIVER=sql`, whose records are rows in Helm's database. The scan reads every
+   release record from that storage, never holds or prints the hooks (each goes
+   straight to the parser, which prints only a match marker), and stops with an
+   error if any command fails, the parser included:
+
+   ```bash
+   (
+     set -euo pipefail
+     storage=secrets # configmaps with HELM_DRIVER=configmap
+     revisions="$(kubectl -n redis-ai get "$storage" -l owner=helm,name=iris \
+       -o go-template='{{ range .items }}{{ .metadata.labels.version }}{{ "\n" }}{{ end }}' | sort -n)"
+     [ -n "$revisions" ] || { echo "no release records of iris found" >&2; exit 1; }
+     for rev in $revisions; do
+       match="$(helm get hooks iris -n redis-ai --revision "$rev" | awk '
+         /^---/ { s = 0 } /^kind: Secret$/ { s = 1 }
+         s && /^  name: / && $2 != "cluster-ca" { found = 1 }
+         END { if (found) print "match" }')"
+       if [ "$match" = match ]; then echo "revision $rev"; fi
+     done
+     echo "scan complete: $(wc -w <<<"$revisions") revisions read"
+   )
+   ```
+
+   Trust the list only when it ends with `scan complete`. Never run
+   `helm get hooks` on its own where its output is recorded: it prints the values.
+4. Delete those release records, never the current (`deployed`) revision:
+   `kubectl -n redis-ai delete secret sh.helm.release.v1.iris.v<N>`, or with
+   `HELM_DRIVER=configmap`, `kubectl -n redis-ai delete configmap sh.helm.release.v1.iris.v<N>`.
+   You can no longer `helm rollback` to a deleted revision.
+5. Backups of the namespace taken before step 2 still hold the old values until
+   they expire. An old Gateway key can still decrypt ciphertext encrypted with
+   it in a retained backup.
+
+#### Replacing an exposed gateway keyring key
+
+Context Gateway encrypts Upstream credentials in Redis with the keyring. A new
+key protects only what is written with it: every record encrypted with the old
+key stays readable with it, including the record an Upstream credential update
+leaves behind (an update writes a new record and keeps the one it replaced).
+So the old ciphertext stops mattering only once the credentials in it are
+useless. Replace the key in this order (the Context Gateway chart's
+[key rotation](../../context-gateway/helm/README.md#rotate-credentials-and-encryption-keys)
+describes the same rollout). The steps use `k1` for the exposed key; use the ID
+your `activeKeyId` names.
+
+1. Choose a key ID that this keyring has never used, and write it down: today's
+   date, such as `k20261203` (`k20261203b` for a second key on the same day).
+   Never reuse an ID, not even one you removed: records written with the old key
+   of that name may still exist. If an earlier rotation stopped partway, use
+   the ID it chose instead and continue with the step after the last one that
+   finished.
+2. Add the key to the Secret. The command refuses an ID the Secret already
+   holds, so it never replaces a key that records may use, and it sends the
+   Secret's `resourceVersion`, so Kubernetes refuses the change (`409 Conflict`)
+   if someone changed the Secret since it was read: run it again then. `printf`
+   is a shell builtin, so the key is in no command's arguments (but do not run
+   it with `set -x`, which prints them):
+
+   ```bash
+   id=k20261203 # the ID from step 1
+   rv="$(kubectl -n redis-ai get secret gateway-keyring -o go-template="{{ if index .data \"$id\" }}exists{{ else }}{{ .metadata.resourceVersion }}{{ end }}")"
+   case "$rv" in
+     exists) echo "gateway-keyring already holds $id: this is that rotation, resumed. Keep the key; continue with step 3." >&2 ;;
+     "" | *[!0-9]*) echo "gateway-keyring could not be read (see kubectl's message): nothing changed" >&2 ;;
+     *) key="$(openssl rand -base64 32)" || key=""
+        if [ "${#key}" -ne 44 ]; then
+          echo "openssl returned no 32-byte key: nothing changed" >&2
+        else
+          printf '{"metadata":{"resourceVersion":"%s"},"stringData":{"%s":"%s"}}' "$rv" "$id" "$key" |
+            kubectl -n redis-ai patch secret gateway-keyring --type merge --patch-file /dev/stdin
+        fi
+        key="" ;;
+   esac
+   ```
+
+   It changes the Secret only when it read it and `openssl` produced a key; any
+   other outcome prints why and changes nothing.
+
+3. Add `k20261203: k20261203` under
+   `contextGateway.credentialStorage.redis.keyFiles` in your values files, keep
+   `activeKeyId: k1`, and upgrade. Wait until both planes have rolled out:
+
+   ```bash
+   kubectl -n redis-ai rollout status deployment/redis-context-gateway-controlplane
+   kubectl -n redis-ai rollout status deployment/redis-context-gateway-dataplane
+   ```
+
+   Every Pod can now read either key, and still writes with `k1`.
+4. Set `contextGateway.credentialStorage.redis.activeKeyId: k20261203` in your
+   values, upgrade again, and wait for both rollouts with the same two commands.
+   Until both finish, a Pod that still runs the previous revision writes with
+   `k1`: change no Upstream credential before then.
+5. For each Upstream credential: revoke or rotate it at its provider first, then
+   send the new value through the Context Gateway administration API. The new
+   record is written with the new key; the old one, readable with `k1`, then
+   holds only a revoked credential.
+6. Roll back only to a revision that does both:
+   - its `activeKeyId` names a key that is not exposed, such as `k20261203`, so
+     it writes nothing with `k1`. The revision of step 3 still writes with `k1`:
+     never roll back to it, or to any revision before it;
+   - its `keyFiles` still list every key that records you need were written
+     with, `k1` included, so it can read them.
+
+   Keep `k1` in the Secret and in `keyFiles` until no record, rollback target or
+   backup you need uses it.
 
 ### Rolling back
 
@@ -873,7 +1149,10 @@ before the [handover](#hand-over-generated-credentials), including a 1.0.x one,
 mounts the per-product Secrets again, and its chart does not apply this chart's
 checks: keep those Secrets with the current values while you may roll back that
 far (a value rotated only in an aggregate is not in them), and upgrade from it
-with the overlay. Keep the chart of each
+with the overlay. A rollback to a revision from a chart before the generator Job
+copies that revision's hooks, generated values included, into the new revision:
+see [Removing old values from the release history](#removing-old-values-from-the-release-history)
+and scan again once you have upgraded. Keep the chart of each
 installed version for a rollback without the repository
 (`helm pull redis-ai/redis-iris --version <v>`, which `NOTES.txt` prints).
 
@@ -891,7 +1170,7 @@ installed version for a rollback without the repository
 
 The `upgrade-e2e` job of `iris-onprem-helm-test.yml` upgrades from the previous
 stable release as customers have it (MOD-20425): `UPGRADE_FROM`
-(`redis-ai/redis-iris@1.0.0`) is pulled from `https://helm.redis.io/ai`, installed
+(`redis-ai/redis-iris@1.1.1`) is pulled from `https://helm.redis.io/ai`, installed
 with its own `examples/` and the KinD fixtures in `tests/kind/`, and runs its
 published images (each product at its chart's `appVersion`). The job runs on
 Helm 3.10.3 and on Helm 4.3.1, and the `all` generated scenario of `kind-e2e` (AMD64) also runs on both. Raise `UPGRADE_FROM`
@@ -901,7 +1180,7 @@ the license, so the job signs a temporary one with `LICENSE_PRIVATE_KEY` on ever
 path. Locally:
 
 ```bash
-UPGRADE_FROM=redis-ai/redis-iris@1.0.0 EXTRACTION=1 LICENSE_PRIVATE_KEY="$(cat signing.pem)" task iris:test:kind
+UPGRADE_FROM=redis-ai/redis-iris@1.1.1 EXTRACTION=1 LICENSE_PRIVATE_KEY="$(cat signing.pem)" task iris:test:kind
 ```
 
 The release train runs the same suite (`workflow_call`) on the packaged chart it

@@ -5,6 +5,7 @@
     "global": {
       "type": "object",
       "properties": {
+        "openshiftUseNamespaceIDs": { "type": "boolean", "description": "Use namespace-assigned IDs on OpenShift. Set false to retain the chart's previous numeric defaults for an existing anyuid deployment." },
         "iris": {
           "type": "object",
           "additionalProperties": false,
@@ -57,7 +58,7 @@
               "properties": {
                 "generate": {
                   "type": "boolean",
-                  "description": "Bootstrap: create fresh suite credentials as hook Secrets (templates/credentials.yaml); fails if a generated credential name already exists. false: use the referenced Secrets and generate nothing."
+                  "description": "Create the suite credentials as per-product hook Secrets (templates/credentials.yaml): the first install fails if a generated credential name already exists; an upgrade creates only the missing ones. false: use the supplied Secrets (the two aggregates or, with neither named in renderMode helm, the per-product Secrets) and generate nothing."
                 },
                 "dataplaneServiceCredentials": {
                   "type": "object",

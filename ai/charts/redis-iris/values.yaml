@@ -5,6 +5,9 @@
 # README.md (Suite values).
 
 global:
+  # Use namespace-assigned numeric IDs on OpenShift. Set false before an
+  # upgrade if the existing release must continue running under anyuid.
+  openshiftUseNamespaceIDs: true
   iris:
     products:
       memory:
@@ -32,11 +35,13 @@ global:
     # (helm template, Argo CD, Flux), which needs secrets.generate: false.
     renderMode: helm
     secrets:
-      # Bootstrap: create fresh suite credentials as hook Secrets (see
-      # templates/credentials.yaml); each product's own generator is off. Fails
-      # if any of the generated names already exists, so after the first install
-      # hand the credentials over and set false (README "Hand over generated
-      # credentials"). false: use the Secrets you reference, generate nothing.
+      # Create the suite credentials as per-product hook Secrets (see
+      # templates/credentials.yaml); each product's own generator is off. The
+      # first install fails if any of the generated names already exists; an
+      # upgrade keeps the existing ones and creates only the missing ones.
+      # false: use the Secrets you supply and generate nothing: the two
+      # aggregates below or, with neither named (renderMode: helm only), the
+      # per-product Secrets, as after a reinstall or a backup restore.
       generate: true
       # With generate: false, the Secrets you supply. Each product reads only
       # its own key: <product>-dp in the first (memory-dp, playbook-dp, lens-dp,
@@ -185,9 +190,10 @@ contextGateway:
     adminToken:
       existingSecret: iris-context-gateway-admin-token
   # The Upstream credential keyring (credentialStorage.provider: redis). With
-  # this name and generate: true, templates/credentials.yaml creates it in the
-  # bootstrap (one base64 32-byte key per keyFiles file, k1 by default); an
-  # existing gateway-keyring fails the bootstrap like the other credentials. A CSI
+  # this name and generate: true, templates/credentials.yaml creates it when it
+  # is missing (one base64 32-byte key per keyFiles file, k1 by default) and
+  # never changes it; an existing gateway-keyring fails the first install like
+  # the other credentials. A CSI
   # keyring (secretProviderClass) needs existingSecret: "".
   credentialStorage:
     redis:
@@ -251,6 +257,19 @@ tests:
     # suite-verify still revokes it. Never set it on a real install.
     failAfterMint: false
 
+# The credential generator Job (templates/credentials.yaml): with
+# global.iris.secrets.generate: true and renderMode: helm it creates the missing
+# generated credential Secrets in the cluster before the install or upgrade, so
+# no value is part of the release. Required for every such install, upgrade
+# included. Empty fields use preflight.image (curlimages/curl:8.17.0 by
+# default), so a mirror set there serves the Job too (README.md, Air-gapped
+# installs); set these only to give the Job another image. It uses
+# global.imagePullSecrets.
+credentialGenerator:
+  image:
+    repository: ""
+    tag: ""
+
 # The suite preflight (troubleshoot.sh), Secret iris-preflight: the Kubernetes
 # version, baseline sizing, the metrics API, the UI ingress class, supplied
 # credential keys, and the workload identity issuer and JWKS. See README.md
@@ -260,4 +279,6 @@ preflight:
   # The curl image the collector Pods run; they use global.imagePullSecrets.
   image:
     repository: curlimages/curl
-    tag: 8.17.0
+    # The digest of the image's multi-platform index: the credential generator Job
+    # runs this image too, and it creates every generated credential.
+    tag: 8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40

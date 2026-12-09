@@ -5,7 +5,7 @@ image:
   repository: redislabs/iris-ui-gateway
   pullPolicy: IfNotPresent
   # The image release this chart version ships; override to run another.
-  tag: "1.1.1"
+  tag: "1.1.2"
 
 imagePullSecrets: []
 
@@ -21,13 +21,12 @@ serviceAccount:
   name: ""
   annotations: {}
 
-# The gateway's nginx base image runs as the
-# built-in "nginx" user, uid/gid 101 — not the 65532 distroless convention
-# used by this repo's Go services, which this image does not contain.
+# For the gateway, auto renders as 101 on Kubernetes and omits the ID on
+# OpenShift. Supply a numeric value to request a specific UID or GID.
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 101
-  runAsGroup: 101
+  runAsUser: auto
+  runAsGroup: auto
   seccompProfile:
     type: RuntimeDefault
 
@@ -37,8 +36,8 @@ securityContext:
     drop:
       - ALL
   runAsNonRoot: true
-  runAsUser: 101
-  runAsGroup: 101
+  runAsUser: auto
+  runAsGroup: auto
 
 service:
   type: ClusterIP
@@ -213,7 +212,7 @@ products: []
 #   authScheme: bearer          # the sign-in metadata read sends no credential
 #   healthPath: /health/liveness
 #   showInNavigation: false
-#   protectedResourceMetadata: true    # only the sign-in metadata skips the session check
+#   protectedResourceMetadata: true    # allow GET and HEAD on sign-in metadata without a session
 #   upstream:
 #     scheme: http
 #     host: context-gateway-dataplane.redis-ai.svc.cluster.local
@@ -351,8 +350,8 @@ uiAuth:
       memory: 128Mi
   podSecurityContext:
     runAsNonRoot: true
-    runAsUser: 65532
-    runAsGroup: 65532
+    runAsUser: auto
+    runAsGroup: auto
     seccompProfile:
       type: RuntimeDefault
   securityContext:

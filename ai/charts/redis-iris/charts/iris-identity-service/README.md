@@ -423,7 +423,7 @@ install.
 | `serviceAccount.annotations` | `{}` | ServiceAccount annotations. |
 | `podAnnotations` | `{}` | Extra pod annotations. |
 | `podLabels` | `{}` | Extra pod labels. |
-| `podSecurityContext` | restricted, UID 65532 | Pod security context. |
+| `podSecurityContext` | restricted, automatic IDs | With `auto`, OpenShift assigns the UID and groups. Other Kubernetes clusters use 65532. Set numeric IDs to override. |
 | `securityContext` | read-only root, no privilege escalation, all capabilities dropped | Container security context. |
 | `livenessProbe` | `GET /health/liveness` | Container liveness probe. |
 | `readinessProbe` | `GET /health/readiness` | Container readiness probe. |

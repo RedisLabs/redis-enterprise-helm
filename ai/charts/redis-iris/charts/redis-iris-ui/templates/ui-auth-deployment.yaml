@@ -4,6 +4,8 @@ The UI auth service. It shares the chart's name and instance labels with the gat
 apart by app.kubernetes.io/component: ui-auth, so neither Service selects the other's pods.
 Container port 9000 is the service's default (common/infrastructure/server.Config).
 */ -}}
+{{- $contexts := deepCopy (pick .Values.uiAuth "podSecurityContext" "securityContext") -}}
+{{- include "redis-onprem.resolvePodIDs" (dict "root" . "contexts" $contexts "defaultID" 65532) -}}
 {{- include "redis-onprem.deployment" (dict
   "root" .
   "name" (include "ui.auth.fullname" .)
@@ -16,11 +18,11 @@ Container port 9000 is the service's default (common/infrastructure/server.Confi
   "imagePullSecrets" (include "redis-onprem.suite.imagePullSecrets" . | fromJsonArray)
   "serviceAccountName" (include "ui.serviceAccountName" .)
   "automountServiceAccountToken" false
-  "podSecurityContext" .Values.uiAuth.podSecurityContext
+  "podSecurityContext" $contexts.podSecurityContext
   "containerName" "ui-auth"
   "argsTemplate" "ui.auth.args"
   "envTemplate" "ui.auth.env"
-  "containerSecurityContext" .Values.uiAuth.securityContext
+  "containerSecurityContext" $contexts.securityContext
   "image" (include "ui.auth.image" . | fromJson)
   "port" 9000
   "livenessProbe" .Values.uiAuth.livenessProbe

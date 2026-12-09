@@ -71,6 +71,8 @@ checksum/license: {{ . | quote }}
 {{- include "redis-onprem.redisClientTLS.volume" .Values.redisClientTLS }}
 {{- end }}
 
+{{- $contexts := deepCopy (pick .Values "podSecurityContext" "securityContext") -}}
+{{- include "redis-onprem.resolvePodIDs" (dict "contexts" $contexts "root" .) -}}
 {{- include "redis-onprem.controlplane.deployment" (dict
   "root" .
   "name" (include "redis-lens.controlplaneName" .)
@@ -84,10 +86,10 @@ checksum/license: {{ . | quote }}
   "imagePullSecrets" (include "redis-lens.suite" . | fromJson).imagePullSecrets
   "serviceAccountName" (include "redis-lens.serviceAccountName" .)
   "automountServiceAccountToken" false
-  "podSecurityContext" .Values.podSecurityContext
+  "podSecurityContext" $contexts.podSecurityContext
   "containerName" "controlplane"
   "argsTemplate" "redis-lens.controlplaneArgs"
-  "containerSecurityContext" .Values.securityContext
+  "containerSecurityContext" $contexts.securityContext
   "image" .Values.controlplane.image
   "envTemplate" "redis-lens.controlplaneEnv"
   "port" .Values.controlplane.service.port

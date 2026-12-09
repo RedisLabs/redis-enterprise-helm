@@ -45,8 +45,10 @@ spec:
   activeDeadlineSeconds: 300
   securityContext:
     runAsNonRoot: true
+    {{- if not (and (.Capabilities.APIVersions.Has "security.openshift.io/v1") (dig "openshiftUseNamespaceIDs" true .Values.global)) }}
     runAsUser: 65534
     runAsGroup: 65534
+    {{- end }}
     seccompProfile:
       type: RuntimeDefault
   {{- with .Values.global.imagePullSecrets }}

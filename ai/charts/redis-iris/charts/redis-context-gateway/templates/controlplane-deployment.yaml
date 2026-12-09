@@ -15,7 +15,7 @@
   "imagePullSecrets" (include "gateway.suite" . | fromJson).imagePullSecrets
   "serviceAccountName" (include "gateway.serviceAccount" $context)
   "automountServiceAccountToken" $settings.serviceAccount.automount
-  "podSecurityContext" (dict "runAsNonRoot" true "runAsUser" 65532 "runAsGroup" 65532 "fsGroup" 65532)
+  "podSecurityContext" (include "gateway.podSecurityContext" . | fromYaml)
   "containerName" "controlplane"
   "argsTemplate" "gateway.args"
   "containerSecurityContext" (dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) "seccompProfile" (dict "type" "RuntimeDefault"))

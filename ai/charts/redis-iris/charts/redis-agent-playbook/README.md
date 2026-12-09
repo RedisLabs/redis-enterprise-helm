@@ -179,6 +179,19 @@ use RAM's opt-in batching default; omitted enabled-batching limits use 10 items,
 20ms wait, 10 workers, and a 1,000-item queue. The basic example explicitly enables
 batching. `noop` is only a deterministic test provider.
 
+### License expiry
+
+A license keeps working for 7 days after its expiry date. During this grace
+period the control plane, the data plane and the worker stay ready, and each logs
+`License expired; running in its grace period` with `expires_at` and
+`grace_period_ends_at`. Install a renewed license before `grace_period_ends_at`;
+within an hour after the grace period ends (the license check interval), the
+processes stop. A data plane or worker that loses
+a usable license while running logs `Not ready: license is not usable`, and its
+readiness probe answers `{"status":"unavailable","reason":"..."}`. See
+[MOD-21683](../../docs/specs/MOD-21683-license-grace-period-readiness.md) for
+every service.
+
 ## Install
 
 These commands install from a repository checkout. First install the

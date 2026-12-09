@@ -1,5 +1,13 @@
 # Agent Memory chart changes
 
+## 1.1.2
+
+- The security-profile `helm test` Pod and the optional API smoke test Pod (`tests.smoke.enabled`)
+  now meet Restricted Pod Security: they run as non-root user and group 65532 with the
+  runtime-default seccomp profile, no privilege escalation and no capabilities. On OpenShift they
+  take the namespace-assigned IDs, unless
+  `global.openshiftUseNamespaceIDs: false` keeps the numeric IDs for an `anyuid` release (MOD-21834).
+
 ## 1.1.1
 
 - No component changes.

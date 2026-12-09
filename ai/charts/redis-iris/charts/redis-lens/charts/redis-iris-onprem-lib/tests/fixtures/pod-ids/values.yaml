@@ -1,0 +1,10 @@
+defaultID: null
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: auto
+  runAsGroup: auto
+  fsGroup: auto
+securityContext:
+  runAsNonRoot: true
+  runAsUser: auto
+  runAsGroup: auto

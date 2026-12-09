@@ -34,6 +34,30 @@ automountServiceAccountToken: {{ .automount }}
 {{- end }}
 {{- end }}
 
+{{/*
+Resolve chart-managed pod IDs in the caller's private copies of security contexts.
+An "auto" runAsUser, runAsGroup or fsGroup is removed on OpenShift, where the namespace allocates it
+(restricted-v2), unless global.openshiftUseNamespaceIDs is false (a release kept on anyuid);
+elsewhere it becomes defaultID (65532 when omitted; 0 also means 65532, runAsNonRoot forbids root).
+Numeric values are kept. Prints nothing.
+Takes (dict "root" $ "contexts" <dict of security context dicts> "defaultID" <int, optional>).
+*/}}
+{{- define "redis-onprem.resolvePodIDs" -}}
+{{- $useNamespaceIDs := and (.root.Capabilities.APIVersions.Has "security.openshift.io/v1") (dig "openshiftUseNamespaceIDs" true (default (dict) .root.Values.global)) -}}
+{{- $id := default 65532 .defaultID -}}
+{{- range $context := .contexts -}}
+  {{- range $key := list "runAsUser" "runAsGroup" "fsGroup" -}}
+    {{- if eq (toString (index $context $key)) "auto" -}}
+      {{- if $useNamespaceIDs -}}
+        {{- $_ := unset $context $key -}}
+      {{- else -}}
+        {{- $_ := set $context $key $id -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "redis-onprem.deployment" -}}
 {{- $root := .root -}}
 {{- $annotations := "" -}}
@@ -320,10 +344,23 @@ metadata:
 spec:
   serviceAccountName: {{ .serviceAccountName }}
   restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    {{- if not (and ($root.Capabilities.APIVersions.Has "security.openshift.io/v1") (dig "openshiftUseNamespaceIDs" true (default (dict) $root.Values.global))) }}
+    runAsUser: 65532
+    runAsGroup: 65532
+    {{- end }}
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: assert
       image: {{ default "alpine/k8s:1.35.4" .image | quote }}
       imagePullPolicy: {{ default "IfNotPresent" .imagePullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
       command:
         - /bin/bash
         - -euo
