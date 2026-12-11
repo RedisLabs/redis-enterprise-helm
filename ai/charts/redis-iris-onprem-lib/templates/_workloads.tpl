@@ -59,6 +59,11 @@ Takes (dict "root" $ "contexts" <dict of security context dicts> "defaultID" <in
 {{- end -}}
 
 {{- define "redis-onprem.deployment" -}}
+{{- include "redis-onprem.deployment.v2" . -}}
+{{- end }}
+
+{{- /* Helm shares template names across subcharts, including older library versions. */ -}}
+{{- define "redis-onprem.deployment.v2" -}}
 {{- $root := .root -}}
 {{- $annotations := "" -}}
 {{- if .annotationsTemplate }}{{- $annotations = include .annotationsTemplate $root -}}{{- end -}}
@@ -69,6 +74,11 @@ Takes (dict "root" $ "contexts" <dict of security context dicts> "defaultID" <in
 {{- if .volumeMountsTemplate }}{{- $volumeMounts = include .volumeMountsTemplate $root -}}{{- end -}}
 {{- $volumes := "" -}}
 {{- if .volumesTemplate }}{{- $volumes = include .volumesTemplate $root -}}{{- end -}}
+{{- /* serverTLS: the tls.server dict of the product (_tls.tpl). It adds the Secret volumes and HTTPS probes. */ -}}
+{{- $volumeMounts = printf "%s%s" $volumeMounts (include "redis-onprem.serverTLS.volumeMounts" .serverTLS) -}}
+{{- $volumes = printf "%s%s" $volumes (include "redis-onprem.serverTLS.volumes" .serverTLS) -}}
+{{- $livenessProbe := include "redis-onprem.serverTLS.probe" (dict "tls" .serverTLS "probe" .livenessProbe) | fromYaml -}}
+{{- $readinessProbe := include "redis-onprem.serverTLS.probe" (dict "tls" .serverTLS "probe" .readinessProbe) | fromYaml -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -139,11 +149,11 @@ spec:
             - name: http
               containerPort: {{ default .port .containerPort }}
               protocol: TCP
-          {{- with .livenessProbe }}
+          {{- with $livenessProbe }}
           livenessProbe:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with .readinessProbe }}
+          {{- with $readinessProbe }}
           readinessProbe:
             {{- toYaml . | nindent 12 }}
           {{- end }}
