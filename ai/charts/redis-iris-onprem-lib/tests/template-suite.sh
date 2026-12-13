@@ -244,6 +244,33 @@ assert_hook_context "$out"
 has "$out" "    runAsUser: 65532" "OpenShift anyuid keeps the numeric non-root user"
 has "$out" "    runAsGroup: 65532" "OpenShift anyuid keeps the numeric group"
 
+echo "== redis-onprem.serverTLS.* through redis-onprem.deployment (MOD-20903) =="
+PROBE='workload.livenessProbe={"httpGet":{"path":"/health/liveness","port":"http"}}'
+out=$(workload --set-json "$PROBE")
+lacks "$out" "scheme: HTTPS" "no serverTLS keeps the HTTP probe"
+lacks "$out" "server-tls" "no serverTLS mounts nothing"
+out=$(workload --set-json "$PROBE" --set workload.serverTLS.certSecret=svc-tls)
+has "$out" "              scheme: HTTPS" "certSecret switches the probe to HTTPS"
+has "$out" "              mountPath: /etc/iris/server-tls" "certSecret mounts the certificate"
+has "$out" '            secretName: "svc-tls"' "certSecret is the Secret of the volume"
+lacks "$out" "client-ca" "no clientCASecret mounts no client CA"
+has "$out" 'config: {"cert_file":"/etc/iris/server-tls/tls.crt","key_file":"/etc/iris/server-tls/tls.key"}' "config without a client CA"
+has "$out" "scheme: https" "scheme helper"
+out=$(workload --set-json "$PROBE" --set-string workload.serverTLS.certSecret=false --set-string workload.serverTLS.clientCASecret=0 --set-string workload.serverTLS.clientCAKey=123)
+has "$out" '            secretName: "false"' "boolean-looking server Secret name remains a string"
+has "$out" '            secretName: "0"' "numeric client CA Secret name remains a string"
+has "$out" '              - key: "123"' "clientCAKey selects a string key"
+has "$out" '                path: "123"' "the client CA mount uses a string path"
+has "$out" 'config: {"cert_file":"/etc/iris/server-tls/tls.crt","client_ca_file":"/etc/iris/client-ca/123","key_file":"/etc/iris/server-tls/tls.key"}' "config with a client CA"
+expect_fail "tls.server.clientCASecret needs tls.server.certSecret" "client CA without a certificate" \
+  -s templates/workloads.yaml --set workload.replicas=1 --set workload.serverTLS.clientCASecret=agents-ca
+expect_fail "tls.server.certSecret must be a string" "boolean certificate name without --set-string" \
+  -s templates/workloads.yaml --set workload.replicas=1 --set workload.serverTLS.certSecret=false
+expect_fail "tls.server.clientCASecret must be a string" "numeric client CA Secret name without --set-string" \
+  -s templates/workloads.yaml --set workload.replicas=1 --set workload.serverTLS.certSecret=svc-tls --set workload.serverTLS.clientCASecret=0
+expect_fail "tls.server.clientCAKey must be a string" "numeric client CA key without --set-string" \
+  -s templates/workloads.yaml --set workload.replicas=1 --set workload.serverTLS.certSecret=svc-tls --set workload.serverTLS.clientCASecret=agents-ca --set workload.serverTLS.clientCAKey=123
+
 if (( failures > 0 )); then
   echo "$failures suite helper assertion(s) failed" >&2
   exit 1
