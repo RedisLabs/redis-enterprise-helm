@@ -9,6 +9,31 @@ entries:
             - name: CHANGELOG
               url: https://redis.io/docs/latest/operate/kubernetes/release-notes/
     apiVersion: v2
+    appVersion: 8.2.6-32
+    created: "2026-12-13T18:29:42.855216495Z"
+    description: A Helm chart for Redis Enterprise Operator for Kubernetes
+    digest: a1376698c6d5bc5ebabdb0b76741cc74c8855b82becba8763e4e7f832887db1b
+    home: https://redis.com
+    icon: https://redis.io/wp-content/uploads/2024/04/Logotype.svg
+    keywords:
+    - redis
+    - database
+    maintainers:
+    - name: Redis
+      url: https://redis.com/company/contact/
+    name: redis-enterprise-operator
+    type: application
+    urls:
+    - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-enterprise-operator-8.2.6-32/redis-enterprise-operator-8.2.6-32.tgz
+    version: 8.2.6-32
+  - annotations:
+      artifacthub.io/changes: |
+        - kind: changed
+          description: The full release notes are available here. Note that the chart versions match the software versions.
+          links:
+            - name: CHANGELOG
+              url: https://redis.io/docs/latest/operate/kubernetes/release-notes/
+    apiVersion: v2
     appVersion: 8.2.6-26
     created: "2026-11-18T12:41:32.956014903Z"
     description: A Helm chart for Redis Enterprise Operator for Kubernetes
@@ -1209,4 +1234,4 @@ entries:
     urls:
     - https://github.com/RedisLabs/redis-enterprise-helm/releases/download/redis-enterprise-operator-7.8.2-6/redis-enterprise-operator-7.8.2-6.tgz
     version: 7.8.2-6
-generated: "2026-11-18T12:41:32.956160107Z"
+generated: "2026-12-13T18:29:42.855368976Z"
