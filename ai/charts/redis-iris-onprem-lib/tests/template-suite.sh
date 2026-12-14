@@ -78,7 +78,7 @@ expect "$out" tenantId "default" "umbrella tenant default"
 expect "$out" fqdn "svc-a.ns.svc.cluster.local" "umbrella FQDN default"
 expect "$out" license '{"existingSecret":"iris-license","secretKey":"license.key"}' "umbrella license defaults"
 expect "$out" oidc '{"accessTokenIssuer":"","allowInsecureTransport":false,"audience":"api://redis-iris","issuer":"","jwksURI":"","roleClaims":["groups"]}' "umbrella OIDC defaults"
-expect "$out" workloadIdentity '{"issuer":"https://kubernetes.default.svc.cluster.local","jwksURI":"https://kubernetes.default.svc.cluster.local/openid/v1/jwks"}' "workload identity defaults"
+expect "$out" workloadIdentity.legacy '{"issuer":"https://kubernetes.default.svc.cluster.local","jwksURI":"https://kubernetes.default.svc.cluster.local/openid/v1/jwks"}' "legacy workload identity defaults"
 expect "$out" credential.dataplane '{"existingSecret":"iris-memory-dataplane-credential","secretKey":"memory-dp"}' "generated data-plane credential"
 expect "$out" credential.controlplane '{"existingSecret":"iris-playbook-internal-token","secretKey":"playbook"}' "generated control-plane credential"
 expect "$out" identityService '{"allowInsecureTransport":true,"baseURL":"http://iris-identity-service.ns.svc.cluster.local:9200"}' "suite Identity Service"
@@ -94,7 +94,7 @@ expect "$out" tenantId "acme" "global tenant"
 expect "$out" fqdn "svc-a.ns.svc.corp.local" "global cluster domain"
 expect "$out" license '{"existingSecret":"iris-license","secretKey":"lic"}' "global license key"
 expect "$out" oidc '{"accessTokenIssuer":"http://adfs","allowInsecureTransport":false,"audience":"aud","issuer":"https://idp","jwksURI":"https://idp/jwks","roleClaims":["teams"]}' "global OIDC, an http access-token issuer is never fetched"
-expect "$out" workloadIdentity '{"issuer":"https://kubernetes.default.svc.corp.local","jwksURI":"https://kubernetes.default.svc.corp.local/openid/v1/jwks"}' "workload identity follows clusterDomain"
+expect "$out" workloadIdentity.legacy '{"issuer":"https://kubernetes.default.svc.corp.local","jwksURI":"https://kubernetes.default.svc.corp.local/openid/v1/jwks"}' "legacy workload identity follows clusterDomain"
 expect "$out" credential.dataplane '{"existingSecret":"dp-agg","secretKey":"memory-dp"}' "aggregate data-plane credential"
 
 # The token validators fetch only the JWKS URI, so only an http one needs insecure transport; an
@@ -106,6 +106,7 @@ grep -qF 'allowInsecureTransport\":false' <<<"$out" || fail "global OIDC, an htt
 
 out=$(render "${UMBRELLA[@]}" --set global.iris.workloadIdentity.issuer=https://oidc.eks/id/1)
 expect "$out" workloadIdentity '{"issuer":"https://oidc.eks/id/1","jwksURI":"https://oidc.eks/id/1/openid/v1/jwks"}' "custom workload identity issuer"
+expect "$out" workloadIdentity.legacy '{"issuer":"https://oidc.eks/id/1","jwksURI":"https://oidc.eks/id/1/openid/v1/jwks"}' "legacy custom workload identity issuer"
 
 echo "== Umbrella, tenant claim: no fixed tenant =="
 out=$(render "${UMBRELLA[@]}" --set global.iris.auth.oidc.tenantIdClaim=tenant_id)
@@ -243,6 +244,115 @@ out=$(render --show-only templates/workloads.yaml --set securityProfileTest=true
 assert_hook_context "$out"
 has "$out" "    runAsUser: 65532" "OpenShift anyuid keeps the numeric non-root user"
 has "$out" "    runAsGroup: 65532" "OpenShift anyuid keeps the numeric group"
+
+echo "== redis-onprem.serverTLS.* through redis-onprem.deployment (MOD-20903) =="
+PROBE='workload.livenessProbe={"httpGet":{"path":"/health/liveness","port":"http"}}'
+out=$(workload --set-json "$PROBE")
+lacks "$out" "scheme: HTTPS" "no serverTLS keeps the HTTP probe"
+lacks "$out" "server-tls" "no serverTLS mounts nothing"
+out=$(workload --set-json "$PROBE" --set workload.serverTLS.certSecret=svc-tls)
+has "$out" "              scheme: HTTPS" "certSecret switches the probe to HTTPS"
+has "$out" "              mountPath: /etc/iris/server-tls" "certSecret mounts the certificate"
+has "$out" '            secretName: "svc-tls"' "certSecret is the Secret of the volume"
+lacks "$out" "client-ca" "no clientCASecret mounts no client CA"
+has "$out" 'config: {"cert_file":"/etc/iris/server-tls/tls.crt","key_file":"/etc/iris/server-tls/tls.key"}' "config without a client CA"
+has "$out" "scheme: https" "scheme helper"
+out=$(workload --set-json "$PROBE" --set-string workload.serverTLS.certSecret=false --set-string workload.serverTLS.clientCASecret=0 --set-string workload.serverTLS.clientCAKey=123)
+has "$out" '            secretName: "false"' "boolean-looking server Secret name remains a string"
+has "$out" '            secretName: "0"' "numeric client CA Secret name remains a string"
+has "$out" '              - key: "123"' "clientCAKey selects a string key"
+has "$out" '                path: "123"' "the client CA mount uses a string path"
+has "$out" 'config: {"cert_file":"/etc/iris/server-tls/tls.crt","client_ca_file":"/etc/iris/client-ca/123","key_file":"/etc/iris/server-tls/tls.key"}' "config with a client CA"
+expect_fail "tls.server.clientCASecret needs tls.server.certSecret" "client CA without a certificate" \
+  -s templates/workloads.yaml --set workload.replicas=1 --set workload.serverTLS.clientCASecret=agents-ca
+expect_fail "tls.server.certSecret must be a string" "boolean certificate name without --set-string" \
+  -s templates/workloads.yaml --set workload.replicas=1 --set workload.serverTLS.certSecret=false
+expect_fail "tls.server.clientCASecret must be a string" "numeric client CA Secret name without --set-string" \
+  -s templates/workloads.yaml --set workload.replicas=1 --set workload.serverTLS.certSecret=svc-tls --set workload.serverTLS.clientCASecret=0
+expect_fail "tls.server.clientCAKey must be a string" "numeric client CA key without --set-string" \
+  -s templates/workloads.yaml --set workload.replicas=1 --set workload.serverTLS.certSecret=svc-tls --set workload.serverTLS.clientCASecret=agents-ca --set workload.serverTLS.clientCAKey=123
+
+echo "== redis-onprem.suite.workloadIdentity: OpenShift issuer default (MOD-19344 A8) =="
+OPENSHIFT=(--api-versions security.openshift.io/v1)
+SHORT_JWKS=https://kubernetes.default.svc/openid/v1/jwks
+out=$(render "${UMBRELLA[@]}")
+expect "$out" workloadIdentity "{\"issuer\":\"https://kubernetes.default.svc.cluster.local\",\"jwksURI\":\"$SHORT_JWKS\"}" "without the OpenShift API: long issuer, short JWKS host"
+out=$(render "${UMBRELLA[@]}" --set global.iris.clusterDomain=corp.example)
+expect "$out" workloadIdentity "{\"issuer\":\"https://kubernetes.default.svc.corp.example\",\"jwksURI\":\"$SHORT_JWKS\"}" "issuer follows clusterDomain, the JWKS host does not"
+out=$(render "${UMBRELLA[@]}" "${OPENSHIFT[@]}")
+expect "$out" workloadIdentity "{\"issuer\":\"https://kubernetes.default.svc\",\"jwksURI\":\"$SHORT_JWKS\"}" "with the OpenShift API: short form"
+expect "$out" workloadIdentity.legacy '{"issuer":"https://kubernetes.default.svc.cluster.local","jwksURI":"https://kubernetes.default.svc.cluster.local/openid/v1/jwks"}' "legacy ignores the OpenShift API"
+for api in "" "${OPENSHIFT[*]}"; do
+  # shellcheck disable=SC2086 # $api is empty or one flag and its value
+  out=$(render "${UMBRELLA[@]}" $api --set global.iris.workloadIdentity.issuer=https://oidc.eks/id/1)
+  expect "$out" workloadIdentity '{"issuer":"https://oidc.eks/id/1","jwksURI":"https://oidc.eks/id/1/openid/v1/jwks"}' "explicit issuer wins [$api]"
+  # shellcheck disable=SC2086
+  out=$(render "${UMBRELLA[@]}" $api --set global.iris.workloadIdentity.issuer=https://kubernetes.default.svc.cluster.local)
+  expect "$out" workloadIdentity "{\"issuer\":\"https://kubernetes.default.svc.cluster.local\",\"jwksURI\":\"$SHORT_JWKS\"}" "explicit in-cluster issuer keeps the short JWKS host [$api]"
+  # shellcheck disable=SC2086
+  out=$(render "${UMBRELLA[@]}" $api --set global.iris.workloadIdentity.issuer=https://kubernetes.default.svc.other.example)
+  expect "$out" workloadIdentity '{"issuer":"https://kubernetes.default.svc.other.example","jwksURI":"https://kubernetes.default.svc.other.example/openid/v1/jwks"}' "issuer outside clusterDomain is not mapped [$api]"
+  # shellcheck disable=SC2086
+  out=$(render "${UMBRELLA[@]}" $api --set global.iris.workloadIdentity.jwksURI=https://jwks.example/keys)
+  issuer=https://kubernetes.default.svc.cluster.local
+  [[ -n $api ]] && issuer=https://kubernetes.default.svc
+  expect "$out" workloadIdentity "{\"issuer\":\"$issuer\",\"jwksURI\":\"https://jwks.example/keys\"}" "explicit jwksURI wins [$api]"
+done
+# A product's own issuer: either in-cluster form gets the short JWKS host; another issuer its own
+# default, without the global jwksURI; the derived issuer keeps the global jwksURI.
+for issuer in https://kubernetes.default.svc https://kubernetes.default.svc.cluster.local; do
+  expect "$(render "${OPENSHIFT[@]}" --set issuer=$issuer)" workloadIdentity.issuer "{\"issuer\":\"$issuer\",\"jwksURI\":\"$SHORT_JWKS\"}" "own in-cluster issuer $issuer"
+done
+out=$(render "${UMBRELLA[@]}" --set global.iris.workloadIdentity.jwksURI=https://jwks.example/keys --set issuer=https://oidc.eks/id/1)
+expect "$out" workloadIdentity.issuer '{"issuer":"https://oidc.eks/id/1","jwksURI":"https://oidc.eks/id/1/openid/v1/jwks"}' "own issuer ignores the global jwksURI"
+out=$(render "${UMBRELLA[@]}" --set global.iris.workloadIdentity.jwksURI=https://jwks.example/keys --set issuer=https://kubernetes.default.svc.cluster.local)
+expect "$out" workloadIdentity.issuer '{"issuer":"https://kubernetes.default.svc.cluster.local","jwksURI":"https://jwks.example/keys"}' "own issuer equal to the derived one keeps the global jwksURI"
+
+echo "== redis-onprem.jwksCredential.enabled: only the fixed in-cluster service name (MOD-19344 A2) =="
+for uri in \
+  "$SHORT_JWKS" \
+  https://kubernetes.default.svc:443/openid/v1/jwks \
+  https://kubernetes.default.svc:/openid/v1/jwks; do
+  expect "$(render --set jwksURI="$uri")" jwksCredential "true" "credential for $uri"
+done
+expect "$(render "${UMBRELLA[@]}" --set global.iris.clusterDomain=corp.example --set jwksURI=https://kubernetes.default.svc.corp.example/openid/v1/jwks)" jwksCredential "" "no credential for the long host of the configured clusterDomain"
+for uri in \
+  "" \
+  https://kubernetes.default.svc.cluster.local/openid/v1/jwks \
+  https://kubernetes.default.svc.cluster.local:443/openid/v1/jwks \
+  https://oidc.eks.us-east-1.amazonaws.com/id/ABC/keys \
+  https://container.googleapis.com/v1/projects/p/locations/l/clusters/c/jwks \
+  https://jwks.example/openid/v1/jwks \
+  http://kubernetes.default.svc/openid/v1/jwks \
+  https://kubernetes.default.svc:6443/openid/v1/jwks \
+  https://kubernetes.default.svc/openid/v1/jwks/ \
+  https://kubernetes.default.svc/keys \
+  "https://kubernetes.default.svc/openid/v1/jwks?a=b" \
+  "https://kubernetes.default.svc/openid/v1/jwks?" \
+  "https://kubernetes.default.svc/openid/v1/jwks#f" \
+  https://user@kubernetes.default.svc/openid/v1/jwks \
+  https://@kubernetes.default.svc/openid/v1/jwks \
+  https://kubernetes.default.svc/openid%2Fv1%2Fjwks \
+  https://kubernetes.default.svc/openid/v1/%6Awks \
+  https://kubernetes.default.svc.evil.example/openid/v1/jwks \
+  https://KUBERNETES.default.svc/openid/v1/jwks; do
+  expect "$(render --set-string jwksURI="$uri")" jwksCredential "" "no credential for [$uri]"
+done
+
+echo "== redis-onprem.jwksCredential volume, mount and config =="
+out=$(render -s templates/jwks-credential.yaml --set jwksCredentialPod=true)
+# Parse the output: the Go yq (GitHub runners) needs -o=json; the Python yq (Nix dev shell) prints JSON.
+if yq --version 2>&1 | grep -q mikefarah; then json=$(yq -o=json . <<<"$out"); else json=$(yq . <<<"$out"); fi
+# Exact objects, so a missing projected.sources, an audience or a subPath fails.
+want='[{"name":"jwks-credential","projected":{"sources":[{"serviceAccountToken":{"path":"token","expirationSeconds":3600}},{"configMap":{"name":"kube-root-ca.crt","items":[{"key":"ca.crt","path":"ca.crt"}]}}]}}]'
+jq -e --argjson want "$want" '.volumes == $want' <<<"$json" >/dev/null ||
+  fail "volumes: got [$(jq -c .volumes <<<"$json")], want [$want]"
+want='[{"name":"jwks-credential","mountPath":"/var/run/iris/jwks","readOnly":true}]'
+jq -e --argjson want "$want" '.volumeMounts == $want' <<<"$json" >/dev/null ||
+  fail "volumeMounts: got [$(jq -c .volumeMounts <<<"$json")], want [$want]"
+want='{"jwks_ca_file":"/var/run/iris/jwks/ca.crt","jwks_token_file":"/var/run/iris/jwks/token"}'
+jq -e --argjson want "$want" '.config == $want' <<<"$json" >/dev/null ||
+  fail "config: got [$(jq -c .config <<<"$json")], want [$want]"
 
 if (( failures > 0 )); then
   echo "$failures suite helper assertion(s) failed" >&2

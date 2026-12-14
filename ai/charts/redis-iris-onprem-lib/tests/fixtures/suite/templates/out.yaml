@@ -15,6 +15,9 @@ data:
   imagePullSecrets: {{ include "redis-onprem.suite.imagePullSecrets" . | quote }}
   oidc: {{ include "redis-onprem.suite.oidc" (dict "root" . "prefix" $p "local" .Values.oidc "paths" (dict "audience" "auth.oidc.audience") "defaults" (dict "audience" "api://standalone" "roleClaims" (list "roles"))) | quote }}
   workloadIdentity: {{ include "redis-onprem.suite.workloadIdentity" (dict "root" .) | quote }}
+  workloadIdentity.legacy: {{ include "redis-onprem.suite.workloadIdentity" (dict "root" . "legacy" true) | quote }}
+  workloadIdentity.issuer: {{ include "redis-onprem.suite.workloadIdentity" (dict "root" . "issuer" .Values.issuer) | quote }}
+  jwksCredential: {{ include "redis-onprem.jwksCredential.enabled" (dict "jwksURI" .Values.jwksURI) | quote }}
   memoryEnabled: {{ include "redis-onprem.suite.productEnabled" (dict "root" . "product" "agent_memory") | quote }}
   roleMappings.agent_memory: {{ include "redis-onprem.suite.roleMappings" (dict "root" . "product" "agent_memory") | quote }}
   roleMappings.playbook: {{ include "redis-onprem.suite.roleMappings" (dict "root" . "product" "playbook") | quote }}

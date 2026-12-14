@@ -15,3 +15,6 @@ credential:
 owned: null
 ownedOff: null
 workload: null
+jwksURI: ""
+issuer: ""
+jwksCredentialPod: false
