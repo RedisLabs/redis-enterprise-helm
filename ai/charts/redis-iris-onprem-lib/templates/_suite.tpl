@@ -160,13 +160,43 @@ transport; the UI, which also fetches the discovery issuer, adds that itself.
 {{- end }}
 
 {{/*
-ServiceAccount token issuer for workload identity as JSON {issuer, jwksURI}. Defaults:
-https://kubernetes.default.svc.<clusterDomain> and <issuer>/openid/v1/jwks. Takes root.
+ServiceAccount token issuer for workload identity as JSON {issuer, jwksURI}. The issuer defaults
+to https://kubernetes.default.svc when the cluster serves security.openshift.io/v1 (the OpenShift
+issuer, MOD-19344 A8), else to https://kubernetes.default.svc.<clusterDomain>. An offline render
+without --api-versions gets the long form. When the issuer is the in-cluster API server
+(https://kubernetes.default.svc or https://kubernetes.default.svc.<clusterDomain>), the default
+jwksURI is https://kubernetes.default.svc/openid/v1/jwks: the key-set download, which carries the
+plane's token (redis-onprem.jwksCredential.enabled), goes to the fixed service name and never to a
+host in the operator's clusterDomain zone; otherwise it is <issuer>/openid/v1/jwks. Takes root and,
+optionally, issuer: a product's own issuer (a standalone chart value); when it differs from the
+derived one, the result is that issuer and its default jwksURI by the same rule, and
+global.iris.workloadIdentity.jwksURI does not apply. With legacy true, returns the block the 1.1
+charts derived instead (the long issuer, <issuer>/openid/v1/jwks, no OpenShift default), so a
+chart can accept a local value that restates it on upgrade.
 */}}
 {{- define "redis-onprem.suite.workloadIdentity" -}}
 {{- $wi := default (dict) (include "redis-onprem.suite.iris" .root | fromJson).workloadIdentity -}}
-{{- $issuer := default (printf "https://kubernetes.default.svc.%s" (include "redis-onprem.suite.clusterDomain" (dict "root" .root))) $wi.issuer -}}
+{{- $long := printf "https://kubernetes.default.svc.%s" (include "redis-onprem.suite.clusterDomain" (dict "root" .root)) -}}
+{{- if .legacy -}}
+{{- $issuer := default $long $wi.issuer -}}
 {{- toJson (dict "issuer" $issuer "jwksURI" (default (printf "%s/openid/v1/jwks" $issuer) $wi.jwksURI)) -}}
+{{- else -}}
+{{- $default := $long -}}
+{{- if .root.Capabilities.APIVersions.Has "security.openshift.io/v1" -}}
+{{- $default = "https://kubernetes.default.svc" -}}
+{{- end -}}
+{{- $issuer := default $default $wi.issuer -}}
+{{- $jwksURI := $wi.jwksURI -}}
+{{- if and .issuer (ne .issuer $issuer) -}}
+{{- $issuer = .issuer -}}
+{{- $jwksURI = "" -}}
+{{- end -}}
+{{- $jwks := printf "%s/openid/v1/jwks" $issuer -}}
+{{- if has $issuer (list "https://kubernetes.default.svc" $long) -}}
+{{- $jwks = "https://kubernetes.default.svc/openid/v1/jwks" -}}
+{{- end -}}
+{{- toJson (dict "issuer" $issuer "jwksURI" (default $jwks $jwksURI)) -}}
+{{- end -}}
 {{- end }}
 
 {{/*
